@@ -1,4 +1,5 @@
 from __future__ import annotations
+import math
 import traceback
 
 from TransitionSolver.analysis.transition_analysis import TransitionAnalyser
@@ -20,6 +21,41 @@ import subprocess
 import json
 import pathlib
 import sys
+
+
+def wall_velocity(value):
+    """Require a finite, positive velocity no greater than the speed of light."""
+    velocity = float(value)
+    if not math.isfinite(velocity) or not 0 < velocity <= 1:
+        raise ValueError('--vw must satisfy 0 < vw <= 1')
+    return velocity
+
+
+def existing_file(value):
+    path = pathlib.Path(value)
+    if not path.is_file():
+        raise ValueError(f'File does not exist: {path}')
+    return path
+
+
+# Select both the templates and efficiencies so each mode has explicit sources.
+# Edit these choices to compare other GW templates.
+GW_OPTIONS = {
+    1: {
+        "sound_wave_template": "dbpl_sound_shell",
+        "turbulence_template": "analytic_2009",
+        "collision_template": None,
+        "kappa_coll": 0.0,
+        "kappa_turb": 0.05,
+    },
+    2: {
+        "sound_wave_template": None,
+        "turbulence_template": None,
+        "collision_template": "semi-analytic_2022",
+        "kappa_coll": 1.0,
+        "kappa_turb": 0.0,
+    },
+}
 
 
 def writePhaseHistoryReport(fileName: str, paths: list[Path], phaseStructure: PhaseStructure) -> None:
@@ -46,7 +82,12 @@ def writePhaseHistoryReport(fileName: str, paths: list[Path], phaseStructure: Ph
 
 def main(potentialClass: Type[AnalysablePotential], GWs: int, outputFolder: str, PT_script: str, PT_params: list[str],
         parameterPoint: list[float], bDebug: bool = False, bPlot: bool = False, bUseBoltzmannSuppression: bool =
-        True) -> None:
+        True, *, vw: float | None = None) -> None:
+    if GWs not in (0, 1, 2):
+        raise ValueError('GW mode must be 0 (none), 1 (sound waves and turbulence), or 2 (collisions).')
+    if vw is not None:
+        vw = wall_velocity(vw)
+
     # Create the output folder if it doesn't exist already.
     pathlib.Path(str(pathlib.Path(outputFolder))).mkdir(parents=True, exist_ok=True)
 
@@ -122,7 +163,9 @@ def main(potentialClass: Type[AnalysablePotential], GWs: int, outputFolder: str,
     origin = np.array([0, 0])
     vev = potential.approxZeroTMin()[0]
     # Analyse the phase history.
-    analyser.analyse()
+    # These legacy models are Python potentials; the PhaseTracer action backend
+    # requires a C++ EffectivePotential::Potential.
+    analyser.analyse(bubble_wall_velocity=vw, action_ct=True)
 
     # Write the phase history report. Again, this will be handled within PhaseHistoryAnalysis in a future version of the
     # code.
@@ -130,10 +173,7 @@ def main(potentialClass: Type[AnalysablePotential], GWs: int, outputFolder: str,
     
     if GWs == 0:
         return
-    elif GWs == 1:
-        analyser = GWAnalyser(potential, report, phase_structure=phaseStructure, kappa_turb=0.05)
-    elif GWs == 2:
-        analyser = GWAnalyser(potential, report, phase_structure=phaseStructure, kappa_coll=1)      
+    analyser = GWAnalyser(potential, report, phase_structure=phaseStructure, **GW_OPTIONS[GWs])
     report = analyser.report(lisa)
     print(report)
 
@@ -142,9 +182,19 @@ if __name__ == "__main__":
 
     print(sys.argv)
 
+    vw = None
+    if '--vw' in sys.argv:
+        index = sys.argv.index('--vw')
+        try:
+            vw = wall_velocity(sys.argv[index + 1])
+        except (IndexError, ValueError):
+            print('--vw requires a finite value satisfying 0 < vw <= 1.')
+            sys.exit(1)
+        del sys.argv[index:index + 2]
+
     # Check that the user has included enough parameters in the run command.
     if len(sys.argv) < 5:
-        print('Please specify a model (e.g. toy, rss, rss_ht, smpluscubic) whether you want GWs computed (0 no, 1 GWs sourced from sound waves and turbulence, see README for other options), an output folder, and a parameter point.')
+        print('Please specify a model (e.g. toy, rss, rss_ht, smpluscubic), a GW mode (0 none, 1 sound waves and turbulence, 2 collisions), an output folder, and a parameter point. Optional: --vw VALUE (default: CJ velocity).')
         sys.exit(1)
 
     modelLabel = sys.argv[1].lower()
@@ -175,8 +225,7 @@ if __name__ == "__main__":
 
     # Check for GWs
     # if 0 no GWs, if 1 compute GWs for sound waves and turbulence
-    # if 2 compute for collsions
-    # if 3 compute for soundaves + turbulence and for collsions separately
+    # if 2 compute for collisions
     GWs = int(sys.argv[2])
 
     outputFolder = sys.argv[3]
@@ -188,10 +237,11 @@ if __name__ == "__main__":
     if len(_parameterPoint) > 3:
         if _parameterPoint[-4:] == '.txt':
             try:
-                _parameterPoint = np.loadtxt(_parameterPoint)
+                _parameterPoint = np.loadtxt(existing_file(_parameterPoint))
                 loadedParameterPoint = True
-            except:
-                pass
+            except (OSError, ValueError) as error:
+                print(f'Failed to load parameter file: {error}')
+                sys.exit(1)
 
     # If the parameter point does not correspond to the name of a readable file, treat it as a list of parameter values.
     if not loadedParameterPoint:
@@ -204,4 +254,4 @@ if __name__ == "__main__":
             print('Failed to load parameter point defined by:', ' '.join(sys.argv[2:]))
             sys.exit(1)
 
-    main(_potentialClass, GWs, outputFolder, _PT_script, _PT_params, _parameterPoint, bDebug=False, bPlot=False)
+    main(_potentialClass, GWs, outputFolder, _PT_script, _PT_params, _parameterPoint, bDebug=False, bPlot=False, vw=vw)

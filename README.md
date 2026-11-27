@@ -79,6 +79,60 @@ You can pass a model and model header file etc, and parameter point.
 
 # Use as a library and scanning
 
+For a simple positional-argument script using a C++ potential and
+PhaseTracer action, run from the repository root in an environment where
+TransitionSolver is installed:
+
+```bash
+python -m examples.command_line_interface_PT_Potential \
+  RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 0.9
+```
+
+Omit `--vw` to use the CJ velocity, or supply `0 < vw <= 1` to fix it.
+Add `--action-ct` to use CosmoTransitions action with the same C++ potential.
+The GW argument is `0` for no GWs, `1` for sound waves and turbulence, or `2`
+for collisions. Supply the case-sensitive C++ model name; the script loads
+the matching `<model>.hpp` header. It saves `parameter_point.txt`,
+`phase_structure.dat`, `phase_history.json`, and
+`gw.json` when relevant, plus the resolved `pt_settings.json` and
+`run_settings.json`. PhaseTracer settings follow the same precedence as `ts`:
+model defaults, `<point>.pt.json`, then repeated `--pt-settings` files.
+
+Other ready-to-use models include:
+
+```bash
+python -m examples.command_line_interface_PT_Potential \
+  ToyModel 1 output/Toy/Toy_BP1_PT input/Toy/Toy_BP1.txt
+python -m examples.command_line_interface_PT_Potential \
+  BminusL 1 output/BminusL/BmLTestPoint2_PT input/BminusL/BmLTestPoint2.txt
+```
+
+RSS_BP takes twelve parameters; ToyModel accepts two or four; BminusL takes
+six model parameters. Parameter counts are checked by the C++ constructors.
+ToyModel uses an upper tracing temperature of 140, as in its old runner.
+For Toy BP1, the CJ calculation encounters invalid sound speeds and falls back
+to `vw=1`; its GW report has zero kinetic energy fraction.
+The first `BmLTestPoint.txt` currently produces NaN PT actions and fails during
+history analysis; the example above uses the working second point.
+
+To match the RSS PT-action benchmark tests exactly, use fixed `--vw 1`:
+
+```bash
+python -m examples.command_line_interface_PT_Potential \
+  RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 1
+```
+
+The input files already contain the exact benchmark parameter vectors. BP9–BP13
+use the existing `RSS_new_BP1.txt`–`RSS_new_BP5.txt` files. The benchmark-matching
+run uses `RSS_BP.hpp`, the default `PT_settings_RSS_BP.json`, and PT action.
+GW fixtures named `rss_bp*_gw.json` use the older CT-action phase histories;
+GW comparisons for PT action must use a PT-action history on both sides.
+The end-to-end equivalence checks for all thirteen points can be run with:
+
+```bash
+python -m pytest tests/test_pt_example_benchmarks.py -q
+```
+
 You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)
 ```bash
 pip install git+https://github.com/TransitionSolver/TransitionSolver
