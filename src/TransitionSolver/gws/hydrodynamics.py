@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 
+import numpy as np
 from numpy import pi
 
 from ..analysis.phase_structure import Phase
@@ -14,6 +15,10 @@ from .numdiff import derivatives
 
 
 GRAV_CONST = 6.7088e-39
+
+
+class InvalidThermodynamicsError(ValueError):
+    """The calculated thermodynamics cannot support the requested hydrodynamics."""
 
 
 def hubble_squared_from_energy_density(energy_density):
@@ -40,6 +45,19 @@ class HydroVars:
     T: float
     cosmological_energy_density_false: float
     assumes_radiation_domination: bool
+
+    def validate_sound_speeds(self, context="Hydrodynamic calculation"):
+        """Require finite, positive sound-speed squared in both phases."""
+        for phase, value in (
+            ("false", self.soundSpeedSqFalse),
+            ("true", self.soundSpeedSqTrue),
+        ):
+            if not np.isfinite(value) or value <= 0:
+                raise InvalidThermodynamicsError(
+                    f"{context}: {phase}-phase c_s^2={value:.6g} at T={self.T:.6g}. "
+                    "Sound-speed squared must be finite and positive. Check the "
+                    "potential's thermal treatment and numerical derivatives."
+                )
 
     @property
     def traceAnomalyFalse(self):
@@ -79,6 +97,7 @@ class HydroVars:
         """
         @returns Chapman-Jouguet velocity
         """
+        self.validate_sound_speeds("CJ wall-velocity calculation")
         return (1. + (3. * self.alpha * (1. - self.soundSpeedSqTrue + 3. * self.soundSpeedSqTrue *
                 self.alpha))**0.5) / (1. / self.soundSpeedTrue + 3. * self.soundSpeedTrue * self.alpha)
 
@@ -202,7 +221,7 @@ def _cosmological_energy_density(
 
 
 def make_hydro_vars(from_phase: Phase, to_phase: Phase, potential, T: float,
-                    ground_state_energy=0.) -> HydroVars:
+                    ground_state_energy=0., *, check_sound_speeds=False) -> HydroVars:
     """
     @returns Hydrodynamical variables in true and false vacuum
     """
@@ -216,10 +235,13 @@ def make_hydro_vars(from_phase: Phase, to_phase: Phase, potential, T: float,
         hvf, hvt, potential, T, ground_state_energy
     )
 
-    return HydroVars(
+    hydro = HydroVars(
         *hvf.values(), *hvt.values(), T, cosmological_energy_density,
         ground_state_energy is None
     )
+    if check_sound_speeds:
+        hydro.validate_sound_speeds()
+    return hydro
 
 
 def cosmological_energy_density(
