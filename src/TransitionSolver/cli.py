@@ -30,7 +30,7 @@ from . import (
     save_gw_outputs
 )
 
-from .phasetracer import DEFAULT_NAMESPACE
+from .phasetracer import DEFAULT_NAMESPACE, phase_tracer_point
 
 
 console = Console()
@@ -236,8 +236,9 @@ def cli(
     if model_header is None:
         model_header = f"{model}.hpp"
 
-    point = np.loadtxt(point_file_name)
+    point = np.loadtxt(point_file_name, ndmin=1)
     potential = load_potential(model_header, model, model_lib, model_namespace)(point)
+    fitted = phase_tracer_point(potential, point)
 
     with Status(f"Building PhaseTracer {model}"):
         exe_name = build_phase_tracer(
@@ -253,9 +254,14 @@ def cli(
         pt_settings_file.flush()
 
         with Status(f"Running PhaseTracer {exe_name}"):
-            phase_structure_raw = run_phase_tracer(
-                exe_name, point_file_name, pt_settings_file=pt_settings_file.name
-            )
+            if fitted is point:
+                phase_structure_raw = run_phase_tracer(
+                    exe_name, point_file_name, pt_settings_file=pt_settings_file.name
+                )
+            else:
+                phase_structure_raw = run_phase_tracer(
+                    exe_name, point=fitted, pt_settings_file=pt_settings_file.name
+                )
 
     phase_structure = read_phase_tracer(phase_structure_raw)
 
