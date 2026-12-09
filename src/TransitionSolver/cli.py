@@ -427,8 +427,8 @@ def cli(
             phase_structure_raw,
             ctx,
             folder,
-            point_file_name,
         )
+        np.savetxt(Path(folder) / "parameter_point.txt", np.atleast_2d(fitted))
 
     console.rule("[bold red]Results")
     console.print(
