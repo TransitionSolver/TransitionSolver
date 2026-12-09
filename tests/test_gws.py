@@ -176,7 +176,7 @@ def test_source_temperature_report(generate_baseline):
         get_phase_history("RSS_BP4"),
         phase_tracer_file=BASELINE / "rss_bp4_phase_structure.dat",
     )
-    analysis = analyser.transition_at_temperature("0", 63.5)
+    analysis = analyser.transition_at_temperature("0", 69.5)
 
     assert_deep_equal(
         analysis.report(lisa),
