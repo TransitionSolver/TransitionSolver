@@ -90,9 +90,12 @@ python -m examples.command_line_interface_PT_Potential \
 
 Omit `--vw` to use the CJ velocity, or supply `0 < vw <= 1` to fix it.
 Add `--action-ct` to use CosmoTransitions action with the same C++ potential.
-The GW argument is `0` for no GWs, `1` for sound waves and turbulence, or `2`
-for collisions. Supply the case-sensitive C++ model name; the script loads
-the matching `<model>.hpp` header. It saves `parameter_point.txt`,
+The GW argument is `0` to skip GWs, `1` for completed transitions on valid paths
+with shrinking false-vacuum volume at percolation, `2` for all completed transitions
+on valid paths, or `3` to report every percolating transition separately.
+The default sources are sound waves and turbulence. Pass `--gw-sources collisions`
+to calculate the collision contribution instead. Supply the case-sensitive C++ model
+name. The script loads the matching `<model>.hpp` header. It saves `parameter_point.txt`,
 `phase_structure.dat`, `phase_history.json`, and
 `gw.json` when relevant, plus the resolved `pt_settings.json` and
 `run_settings.json`. PhaseTracer settings follow the same precedence as `ts`:

@@ -6,9 +6,12 @@ From the repository root, with TransitionSolver installed in your environment::
         RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 0.9
 
 Omit --vw to use the CJ velocity. Add --action-ct to compare action solvers
-while retaining the C++ potential. GW modes are 0 (none), 1 (sound waves and
-turbulence), and 2 (collisions). Supply the C++ model name exactly as declared,
-e.g. RSS_BP, ToyModel, or BminusL; its header must be named <model>.hpp.
+while retaining the C++ potential. GW modes are 0 (none), 1 (completed on a
+valid path with shrinking false-vacuum volume at percolation), 2 (completed
+on a valid path), and 3 (all percolating transitions, reported individually).
+Use --gw-sources to select sound waves and turbulence or collisions.
+Supply the C++ model name exactly as declared, e.g. RSS_BP, ToyModel, or BminusL.
+Its header must be named <model>.hpp.
 Use --vw 1 with PT action and default PT settings to match the RSS benchmark
 tests. The parameter files for BP9--BP13 are named RSS_new_BP1--RSS_new_BP5.txt.
 """
@@ -21,17 +24,16 @@ import math
 from pathlib import Path
 
 
-# Explicit source choices: mode 2 must enable a collision template as well as
-# set its efficiency. These settings can be edited for other GW comparisons.
+# Select the templates and efficiencies for each set of GW sources.
 GW_OPTIONS = {
-    1: {
+    "sound-and-turbulence": {
         "sound_wave_template": "dbpl_sound_shell",
         "turbulence_template": "analytic_2009",
         "collision_template": None,
         "kappa_coll": 0.0,
         "kappa_turb": 0.05,
     },
-    2: {
+    "collisions": {
         "sound_wave_template": None,
         "turbulence_template": None,
         "collision_template": "semi-analytic_2022",
@@ -57,7 +59,8 @@ def existing_file(value):
 
 
 def main(
-    model, gw_mode, output_folder, point_file, *, vw=None, action_ct=False,
+    model, gw_mode, output_folder, point_file, *,
+    gw_sources="sound-and-turbulence", vw=None, action_ct=False,
     pt_model_settings=None, pt_point_settings=None, pt_settings=(), force=False,
 ):
     """Trace phases, analyse the history, and optionally calculate GWs.
@@ -66,8 +69,11 @@ def main(
     point. ``vw=None`` selects the CJ prescription; a number fixes the velocity.
     """
     model_name = model
-    if gw_mode not in (0, 1, 2):
-        raise ValueError("GW mode must be 0, 1, or 2")
+    if gw_mode not in (0, 1, 2, 3):
+        raise ValueError("GW mode must be 0, 1, 2, or 3")
+    if gw_sources not in GW_OPTIONS:
+        raise ValueError(f"GW sources must be one of {', '.join(GW_OPTIONS)}")
+    gw_settings = GW_OPTIONS[gw_sources] if gw_mode else None
     if vw is not None:
         vw = wall_velocity(vw)
     point_file = existing_file(point_file)
@@ -82,6 +88,8 @@ def main(
     from TransitionSolver import read_phase_tracer, run_phase_tracer
     from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
     from TransitionSolver.gws import GWAnalyser, lisa
+    from TransitionSolver.gws.analyser import extract_relevant_transitions
+    from TransitionSolver.phasetracer import phase_tracer_point
     from TransitionSolver.settings import create_pt_settings
     from TransitionSolver.report import savejson
 
@@ -95,7 +103,6 @@ def main(
     folder = Path(output_folder)
     folder.mkdir(parents=True, exist_ok=True)
     saved_point = folder / "parameter_point.txt"
-    np.savetxt(saved_point, point[np.newaxis, :])
     settings_file = folder / "pt_settings.json"
     savejson(settings, settings_file)
     savejson({
@@ -105,12 +112,14 @@ def main(
         "vw": vw,
         "velocity_prescription": "CJ" if vw is None else "fixed",
         "gw_mode": gw_mode,
-        "gw_settings": GW_OPTIONS.get(gw_mode),
+        "gw_sources": gw_sources if gw_mode else None,
+        "gw_settings": gw_settings,
     }, folder / "run_settings.json")
 
     header = f"{model_name}.hpp"
     print(f"Loading {model_name} C++ potential", flush=True)
     potential = load_potential(header, model_name)(point)
+    np.savetxt(saved_point, phase_tracer_point(potential, point)[np.newaxis, :])
     executable = build_phase_tracer(header, model_name, force=force)
 
     print("Tracing phases with PhaseTracer", flush=True)
@@ -131,15 +140,30 @@ def main(
 
     if gw_mode == 0:
         return history
-    if not any(path["valid"] and path["transitions"] for path in history["paths"]):
-        print("No relevant transition detected; skipping gravitational waves.")
+    candidates = (
+        history["transitions"] if gw_mode == 3 else extract_relevant_transitions(history)
+    )
+    transitions = {
+        key: transition
+        for key, transition in candidates.items()
+        if transition.get("T_p") is not None
+        and (gw_mode == 3 or transition.get("T_f") is not None)
+        and (gw_mode != 1 or transition.get("decreasing_v_phys_p") is True)
+    }
+    if not transitions:
+        print("No transitions meet the selected GW criteria.")
         return history
 
     print("Calculating gravitational waves", flush=True)
     gw_analyser = GWAnalyser(
-        potential, history, phase_structure=structure, **GW_OPTIONS[gw_mode]
+        potential, {**history, "transitions": transitions}, phase_structure=structure,
+        force_relevant=True, **gw_settings,
     )
-    gw_report = gw_analyser.report(lisa)
+    if gw_mode == 3:
+        # Percolating candidates may belong to different cosmological histories.
+        gw_report = {key: analysis.report(lisa) for key, analysis in gw_analyser.gws.items()}
+    else:
+        gw_report = gw_analyser.report(lisa)
     savejson(gw_report, folder / "gw.json")
     print(json.dumps(gw_report, indent=2))
     return history
@@ -151,10 +175,16 @@ def parse_args(argv=None):
     )
     parser.add_argument("model",
                         help="C++ model name, e.g. RSS_BP, ToyModel, or BminusL (case sensitive)")
-    parser.add_argument("gw_mode", type=int, choices=(0, 1, 2),
-                        help="0: no GWs; 1: sound waves and turbulence; 2: collisions")
+    parser.add_argument(
+        "gw_mode", type=int, choices=(0, 1, 2, 3),
+        help="0 skips GWs. 1 selects completed transitions on valid paths with "
+             "shrinking false-vacuum volume at percolation. 2 selects all completed "
+             "transitions on valid paths. 3 selects any percolating transition.",
+    )
     parser.add_argument("output_folder", type=Path)
     parser.add_argument("point_file", type=existing_file)
+    parser.add_argument("--gw-sources", choices=tuple(GW_OPTIONS), default="sound-and-turbulence",
+                        help="GW sources to include (default: sound-and-turbulence)")
     parser.add_argument("--vw", type=wall_velocity,
                         help="Fixed wall velocity, 0 < vw <= 1; default: CJ velocity")
     parser.add_argument("--action-ct", action="store_true",
