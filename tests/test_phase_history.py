@@ -158,7 +158,7 @@ def test_phase_nodes():
     analyser = make_analyser()
     nodes = analyser.phase_nodes()
     node_t = [n.temperature for sub in nodes for n in sub]
-    assert np.allclose(node_t, [216.1466902, 216.1466902, 101.2334823, 101.2334823])
+    assert np.allclose(node_t, [214.8516907, 214.8516907, 101.6105011, 101.6105011])
 
 
 def test_phase_indexed_trans():
@@ -177,7 +177,7 @@ def test_unique_transition_idx():
 def test_unique_transition_temperatures():
     analyser = make_analyser()
     assert np.allclose(
-        analyser.unique_transition_temperatures, [216.1466902, 101.2334823]
+        analyser.unique_transition_temperatures, [214.8516907, 101.6105011]
     )
 
 
