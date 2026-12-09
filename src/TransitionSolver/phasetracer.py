@@ -144,6 +144,16 @@ def build_phase_tracer(
     return exe_name
 
 
+def phase_tracer_point(potential, point):
+    """Use the stored coefficients when the constructor expanded a short point."""
+    get_point = getattr(potential, "get_parameter_point", None)
+    if get_point is not None:
+        fitted = np.asarray(list(get_point()), dtype=float)
+        if fitted.size > point.size:
+            return fitted
+    return point
+
+
 def run_phase_tracer(
     exe_name, point_file=None, point=None, pt_settings_file=None
 ) -> str:

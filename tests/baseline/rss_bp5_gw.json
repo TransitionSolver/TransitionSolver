@@ -1,25 +1,25 @@
 {
     "0": {
-        "Peak amplitude (sound waves)": 7.01889307478172e-13,
-        "Peak frequency (sound waves)": 0.00030551678191206654,
-        "Bubble separation break frequency (sound waves)": 0.00012957095183229478,
-        "Peak amplitude (turbulence)": 2.321579033586952e-15,
-        "Peak frequency (turbulence)": 0.000872553888730312,
+        "Peak amplitude (sound waves)": 1.3135578143838457e-13,
+        "Peak frequency (sound waves)": 0.000521975266122058,
+        "Bubble separation break frequency (sound waves)": 0.00022127643454005665,
+        "Peak amplitude (turbulence)": 4.0161948861502575e-16,
+        "Peak frequency (turbulence)": 0.0014907578740042133,
         "Peak amplitude (collisions)": 0.0,
         "Peak frequency (collisions)": 0.0,
         "Signal-to-Noise Ratio": {
-            "LISA --- Analytic": 2.7080609044348947
+            "LISA --- Analytic": 1.3108767527763168
         },
         "Bubble wall velocity": 1.0,
-        "Transition temperature": 61.59040716938864,
-        "Redshift temperature": 63.873873559264766,
-        "Kinetic energy fraction": 0.009004732240781192,
-        "Upsilon": 0.2912294326117635,
-        "Length scale": 7654137224834.8125
+        "Transition temperature": 66.25267764048604,
+        "Redshift temperature": 68.2313931832916,
+        "Kinetic energy fraction": 0.0052307196539038365,
+        "Upsilon": 0.258882997697647,
+        "Length scale": 4183972345684.0166
     },
     "Combined": {
         "Signal-to-Noise Ratio": {
-            "LISA --- Analytic": 2.7080609044348947
+            "LISA --- Analytic": 1.3108767527763168
         }
     }
 }

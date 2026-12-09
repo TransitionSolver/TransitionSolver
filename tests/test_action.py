@@ -31,7 +31,7 @@ def test_action_ct():
     print(" test_action_ct false_vacuum = ", false_vacuum.tolist())
     print(" test_action_ct true_vacuum = ", true_vacuum.tolist())
     print(" test_action_ct result = ", result)
-    assert np.isclose(result, 2.1760490153373664, rtol=1e-4)
+    assert np.isclose(result, 2.629713421563325, rtol=1e-4)
 
 
 def test_action_pt():
@@ -47,7 +47,7 @@ def test_action_pt():
     print(" test_action_pt false_vacuum = ", false_vacuum.tolist())
     print(" test_action_pt true_vacuum = ", true_vacuum.tolist())
     print(" test_action_pt result = ", result)
-    assert np.isclose(result, 2.1762490040416886)
+    assert np.isclose(result, 2.629808025476455)
 
 
 def test_action_ct_fixed_minima():
@@ -55,7 +55,7 @@ def test_action_ct_fixed_minima():
         RSS_BP1, 190.0, FALSE_VACUUM_AT_190, TRUE_VACUUM_AT_190, **PD_DEFAULT_SETTINGS
     )
     print(" test_action_ct_fixed result = ", result)
-    assert np.isclose(result, 2.1759622127052163)
+    assert np.isclose(result, 2.631197233505881)
 
 def test_action_ct_fixed_minima_exact_gh_vacua():
     false_vacuum_gh = np.array([0.0013432334743053993, 645.471840707148])
@@ -64,7 +64,7 @@ def test_action_ct_fixed_minima_exact_gh_vacua():
         RSS_BP1, 190.0, false_vacuum_gh, true_vacuum_gh, **PD_DEFAULT_SETTINGS
     )
     print(" test_action_ct_fixed result = ", result)
-    assert np.isclose(result, 2.1760490153373664, rtol=1e-4)
+    assert np.isclose(result, 2.630934395676699, rtol=1e-4)
 
     
 def test_action_pt_fixed_minima():
@@ -72,4 +72,4 @@ def test_action_pt_fixed_minima():
         RSS_BP1, 190.0, FALSE_VACUUM_AT_190, TRUE_VACUUM_AT_190, **PD_DEFAULT_SETTINGS
     )
     print(" test_action_pt_fixed result = ", result)
-    assert np.isclose(result, 2.176330531760892)
+    assert np.isclose(result, 2.629839356005023)

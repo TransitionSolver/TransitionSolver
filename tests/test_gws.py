@@ -29,7 +29,7 @@ phase_tracer_file = BASELINE / "rss_bp1_phase_structure.dat"
 
 # use a function here else failure to decode json brings down whole test suite
 def get_phase_history(name="RSS_BP1"):
-    with open(BASELINE / f"{name.lower()}_phase_structure.json", "r") as f:
+    with open(BASELINE / f"{name.lower()}_phase_structure_pt_action.json", "r") as f:
         return json.load(f)
 
 
@@ -46,9 +46,6 @@ PYTEST_MPL_KWARGS = {
 
 @pytest.mark.parametrize("name", NAMES)
 def test_report(generate_baseline, name):
-    if name in ["RSS_BP12"]:
-        pytest.xfail(f"{name} is expected to fail")
-
     analyser = GWAnalyser(
         getattr(benchmarks, name),
         get_phase_history(name),
@@ -75,7 +72,7 @@ def test_snr():
         benchmarks.RSS_BP1, get_phase_history(), phase_tracer_file=phase_tracer_file
     )
     snr = lisa.SNR(analyser.gw_total)
-    assert np.isclose(snr, 8.907419172404614)
+    assert np.isclose(snr, 7.123902113549712)
 
 
 def test_higgsless_2024_peak_and_normalisation():
@@ -179,7 +176,7 @@ def test_source_temperature_report(generate_baseline):
         get_phase_history("RSS_BP4"),
         phase_tracer_file=BASELINE / "rss_bp4_phase_structure.dat",
     )
-    analysis = analyser.transition_at_temperature("0", 63.5)
+    analysis = analyser.transition_at_temperature("0", 69.5)
 
     assert_deep_equal(
         analysis.report(lisa),

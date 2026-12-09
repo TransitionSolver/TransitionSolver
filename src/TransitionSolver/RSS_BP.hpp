@@ -11,11 +11,11 @@ class RSS_BP : public RSS {
     RSS_BP(std::vector<double> point) {
       // settings for benchmark points
       init();
-      setParameters(point);
       set_daisy_method(EffectivePotential::DaisyMethod::Parwani);
       set_bUseBoltzmannSuppression(true);
       set_xi(0);
       set_useGSResummation(true);
+      setParameters(point);
     }
 };
 
