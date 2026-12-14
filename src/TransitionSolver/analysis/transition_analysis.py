@@ -6,11 +6,9 @@ Transition analysis
 from __future__ import annotations
 
 import logging
-import warnings
 from typing import Union
 
 import numpy as np
-import scipy.optimize
 from scipy.interpolate import BarycentricInterpolator
 
 from .integration import LinearHelper, CubedHelper
@@ -136,6 +134,13 @@ class ActionSampler:
         if len(self.T) > 0 and sampleData.T <= self.potential.minimum_temperature:
             return False, "Reached minimum temperature"
 
+        # Keep samples positive when the transition's lower bound is zero.
+        numerical_floor = (
+            1e-12 * self.potential.get_temperature_scale()
+            if self.Tmin == 0
+            else 0.0
+        )
+
         # Remove all stored data points whose temperature is larger than the last sampled temperature.
         while (
             len(self.lower_s_on_t_data) > 0
@@ -146,14 +151,18 @@ class ActionSampler:
         # Construct a quadratic BarycentricInterpolator interpolant from the three most recent action samples.
         interp = BarycentricInterpolator(self.T[-3:], self.SonT[-3:])
         # Extrapolate with the same step size as between the last two samples.
-        Tnew = max(self.Tmin * 1.001, 2 * self.T[-1] - self.T[-2])
+        Tnew = max(
+            self.Tmin * 1.001, 2 * self.T[-1] - self.T[-2], numerical_floor
+        )
         SonTnew = interp(Tnew)
 
         # If we are sampling the same point because we've reached Tmin, then the transition cannot progress any
         # further.
         Tmin_buffer = 1e-3
         numeric_tol = 1e-8
-        if self.T[-1] <= self.Tmin * (1.0 + Tmin_buffer) + numeric_tol:
+        if self.T[-1] <= max(
+            self.Tmin * (1.0 + Tmin_buffer), numerical_floor
+        ) + numeric_tol:
             logger.debug(
                 "Already sampled near Tmin ={}. Transition analysis halted",
                 sampleData.T,
@@ -268,6 +277,7 @@ class ActionSampler:
 
         Tnew = max(
             self.Tmin * 1.001,
+            numerical_floor,
             self.T[-1]
             - max(
                 stepFactor * (self.T[-2] - self.T[-1]),
@@ -515,15 +525,14 @@ class TransitionAnalyser:
         if ground_state_energy_density is None:
             self.properties.assumes_radiation_domination = True
 
-        if self.Tmin is None:
-            # The minimum temperature for which both phases exist, and prevent analysis below the effective potential's
-            # cutoff temperature. Below this cutoff temperature, external effects may dramatically affect the phase
-            # transition and cannot be captured here in a generic way.
-            self.Tmin = max(
-                self.fromPhase.T[0],
-                self.toPhase.T[0],
-                self.potential.minimum_temperature,
-            )
+        # A supplied bound can restrict the transition further, but cannot
+        # override either phase's range or the potential's physical cutoff.
+        self.Tmin = max(
+            self.fromPhase.T[0],
+            self.toPhase.T[0],
+            self.potential.minimum_temperature,
+            0.0 if Tmin is None else Tmin,
+        )
 
         if self.Tmax is None:
             # The transition is not evaluated subcritically.
@@ -1080,7 +1089,7 @@ class TransitionAnalyser:
                 )
                 self.properties.analysed = False
                 self.properties.error = f"failed at T = {sampleData.T}: {message}"
-                return
+                break
 
         # ==============================================================================================================
         # End transition analysis.
@@ -1659,32 +1668,14 @@ class TransitionAnalyser:
         )
 
     def reheat_temperature(self, T: float) -> float:
-        Tsep = min(0.001 * (self.properties.T_c - self.Tmin), 0.5 * (T - self.Tmin))
-        rhof = hydrodynamics.energy_density_from_phase(
-            self.fromPhase, self.toPhase, self.potential, T
+        return hydrodynamics.reheat_temperature(
+            self.fromPhase,
+            self.toPhase,
+            self.potential,
+            T,
+            self.properties.T_c,
+            self.Tmin,
         )
-
-        def objective(t):
-            rhot = hydrodynamics.energy_density_to_phase(
-                self.fromPhase, self.toPhase, self.potential, t
-            )
-            # Conservation of energy => rhof = rhof*Pf + rhot*Pt which is equivalent to rhof = rhot (evaluated at
-            # different temperatures, T and Tt (Treh), respectively).
-            return rhot - rhof
-
-        if objective(self.properties.T_c) >= 0:
-            max_t = self.properties.T_c
-        else:
-            # If the energy density of the true vacuum is never larger than the current energy density of the false vacuum even
-            # at Tc, then reheating goes beyond Tc
-            max_t = self.toPhase.T[-1] - 2.0 * Tsep
-            # Also, check the energy density of the true vacuum when it first appears. If a solution still doesn't exist
-            # here, return
-            if max_t > self.properties.T_c and objective(max_t) < 0:
-                warnings.warn("Cannot find reheat temperature")
-                return
-
-        return scipy.optimize.toms748(objective, T, max_t)
 
     def could_complete(self, maxAction: float) -> bool:
         if self.action_sampler.T[-1] <= self.potential.minimum_temperature:
