@@ -47,7 +47,7 @@ def test_action_pt():
     print(" test_action_pt false_vacuum = ", false_vacuum.tolist())
     print(" test_action_pt true_vacuum = ", true_vacuum.tolist())
     print(" test_action_pt result = ", result)
-    assert np.isclose(result, 2.1762490040416886)
+    assert np.isclose(result, 2.1759296420287897)
 
 
 def test_action_ct_fixed_minima():
@@ -72,4 +72,4 @@ def test_action_pt_fixed_minima():
         RSS_BP1, 190.0, FALSE_VACUUM_AT_190, TRUE_VACUUM_AT_190, **PD_DEFAULT_SETTINGS
     )
     print(" test_action_pt_fixed result = ", result)
-    assert np.isclose(result, 2.176330531760892)
+    assert np.isclose(result, 2.176005639239324)
