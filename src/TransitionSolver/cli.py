@@ -400,14 +400,9 @@ def cli(
         pt_settings_file.flush()
 
         with Status(f"Running PhaseTracer {exe_name}"):
-            if fitted is point:
-                phase_structure_raw = run_phase_tracer(
-                    exe_name, point_file_name, pt_settings_file=pt_settings_file.name
-                )
-            else:
-                phase_structure_raw = run_phase_tracer(
-                    exe_name, point=fitted, pt_settings_file=pt_settings_file.name
-                )
+            phase_structure_raw = run_phase_tracer(
+                exe_name, point=fitted, pt_settings_file=pt_settings_file.name
+            )
 
     phase_structure = read_phase_tracer(phase_structure_raw)
 
