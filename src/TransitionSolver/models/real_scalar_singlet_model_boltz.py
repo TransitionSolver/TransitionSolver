@@ -580,7 +580,7 @@ class RealScalarSingletModel_Boltz(AnalysablePotential):
 
         # d3jkl_mhh*cSq + d3jkl_mhs*s2 + d3jkl_mss*cSq  --- vanishes since V0 is only quartic and these are fifth
         # derivatives of V0.
-        thetaPart = dl_t * (-d2jk_mhh*s2 + 2*d2jk_mhs*c2 + d2jk_mss*c2)\
+        thetaPart = dl_t * (-d2jk_mhh*s2 + 2*d2jk_mhs*c2 + d2jk_mss*s2)\
             + d2kl_t * (-dj_mhh*s2 + 2*dj_mhs*c2 + dj_mss*s2)\
             + dk_t * (-d2jl_mhh*s2 + 2*d2jl_mhs*c2 + d2jl_mss*s2)\
             + 2*dk_t * dl_t * (-dj_mhh*c2 - 2*dj_mhs*s2 + dj_mss*c2)\
@@ -589,10 +589,10 @@ class RealScalarSingletModel_Boltz(AnalysablePotential):
             + 2*dj_t * dl_t * (-dk_mhh*c2 - 2*dk_mhs*s2 + dk_mss*c2)\
             + d3jkl_t * (-mhh*s2 + 2*mhs*c2 + mss*s2)\
             + d2jk_t * (-dl_mhh*s2 + 2*dl_mhs*c2 + dl_mss*s2)\
-            + 2*d2jk_t * dl_t * (-mhh*c2 - 2*mhs*c2 + mss*c2)\
+            + 2*d2jk_t * dl_t * (-mhh*c2 - 2*mhs*s2 + mss*c2)\
             + 2*(d2jl_t*dk_t + dj_t*d2kl_t) * (-mhh*c2 - 2*mhs*s2 + mss*c2)\
             + 2*dj_t * dk_t * (-dl_mhh*c2 - 2*dl_mhs*s2 + dl_mss*c2)\
-            + 4*dj_t * dk_t * dl_t * (mhh*s2 - 2*mhs*c2 - 2*mss*s2)
+            + 4*dj_t * dk_t * dl_t * (mhh*s2 - 2*mhs*c2 - mss*s2)
 
         return thetaPart, -thetaPart
 
@@ -714,10 +714,10 @@ class RealScalarSingletModel_Boltz(AnalysablePotential):
         returnVal = self.d3jkl_V0m(xCopy, 0, j, k) + d3hjk_VCW
 
         if j == 0:
-            returnVal -= self.dj_goldstoneMass(xCopy, j, massMatrix=massMatrix)
+            returnVal -= self.dj_goldstoneMass(xCopy, k, massMatrix=massMatrix)
 
         if k == 0:
-            returnVal -= self.dj_goldstoneMass(xCopy, k, massMatrix=massMatrix)
+            returnVal -= self.dj_goldstoneMass(xCopy, j, massMatrix=massMatrix)
 
         return returnVal / h
 
@@ -1488,7 +1488,7 @@ class RealScalarSingletModel_Boltz(AnalysablePotential):
         if k == j:
             dk_mb = dj_mb
             dk_mf = dj_mf
-        elif j == 0:
+        elif k == 0:
             dk_mb = self.d_boson_massSq_dh(X, massMatrix, ignoreGoldstone)
             dk_mf = self.d_fermion_massSq_dh(X)
         else:
@@ -1739,7 +1739,7 @@ class RealScalarSingletModel_Boltz(AnalysablePotential):
             return 0.0
 
     def d4jklm_V0m(self, X, j, k, l, m):
-        total = j+k+l
+        total = j+k+l+m
         if total == 0:
             return self.d4V0mdh4(X)
         elif total == 1:
