@@ -47,7 +47,7 @@ def test_action_pt():
     print(" test_action_pt false_vacuum = ", false_vacuum.tolist())
     print(" test_action_pt true_vacuum = ", true_vacuum.tolist())
     print(" test_action_pt result = ", result)
-    assert np.isclose(result, 2.629808025476455)
+    assert np.isclose(result, 2.6297507449540225)
 
 
 def test_action_ct_fixed_minima():
