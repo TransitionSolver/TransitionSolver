@@ -425,7 +425,7 @@ class CurveData:
         self.desired_data = sample.copy()
 
     def set_below_data(self, sample):
-        self.below_data = sample.copy()
+        self.below_data = sample.copy() if sample is not None and sample.is_valid else None
 
     def append_lower_action(self, samples):
         self.lower_action += [s.copy() for s in samples]
@@ -1143,9 +1143,13 @@ class TransitionAnalyser:
             targetSonT = data.SonT * self.action_sampler.stepSizeMax
 
             # Check if the bisection window can inform which temperature we should sample to reach the target S/T.
-            if abs(bisectMinData.SonT - targetSonT) < 0.3 * (
-                self.action_sampler.maxSonTThreshold
-                - self.action_sampler.minSonTThreshold
+            if (
+                bisectMinData is not None
+                and bisectMinData.SonT != data.SonT
+                and abs(bisectMinData.SonT - targetSonT) < 0.3 * (
+                    self.action_sampler.maxSonTThreshold
+                    - self.action_sampler.minSonTThreshold
+                )
             ):
                 interpFactor = (targetSonT - bisectMinData.SonT) / (
                     data.SonT - bisectMinData.SonT
@@ -1364,6 +1368,7 @@ class TransitionAnalyser:
         Tstep = 0.01 * (self.Tmax - self.Tmin)
         actionSamples = []
         lowerActionData = []
+        lowerTSample = None
 
         TLow = self.Tmin
         THigh = self.Tmax
@@ -1486,6 +1491,8 @@ class TransitionAnalyser:
         if self.properties.T_c and (
             self.Tmax < self.properties.T_c or self.properties.subcritical
         ):
+            if data.is_valid:
+                lowerTSample = data.copy()
             if self.Tmax < self.properties.T_c:
                 data.T = self.Tmax
             else:

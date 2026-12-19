@@ -81,56 +81,47 @@ class PhaseHistoryAnalyser:
             [] for _ in range(len(self.phase_structure.phases))
         ]
 
-        for i, ut in enumerate(self.unique_transition_temperatures):
-            if i == len(self.unique_transition_temperatures) - 1:
-                max_idx = len(self.phase_structure.transitions)
-            else:
-                max_idx = self.unique_transition_idx[i + 1]
+        for transition in sorted(
+            self.phase_structure.transitions,
+            key=lambda tr: tr.properties.T_c,
+            reverse=True,
+        ):
+            Tc = transition.properties.T_c
+            false_phase = transition.false_phase
+            true_phase = transition.true_phase
 
-            for j in range(self.unique_transition_idx[i], max_idx):
-                false_phase = self.phase_structure.transitions[j].false_phase
-                true_phase = self.phase_structure.transitions[j].true_phase
+            false_node = next(
+                (node for node in phase_nodes[false_phase] if node.temperature == Tc),
+                None,
+            )
+            true_node = next(
+                (node for node in phase_nodes[true_phase] if node.temperature == Tc),
+                None,
+            )
 
-                false_phase_node_index = next(
-                    (
-                        k
-                        for k, node in enumerate(phase_nodes[false_phase])
-                        if node.temperature == ut
-                    ),
-                    None,
-                )
-                true_phase_node_index = next(
-                    (
-                        k
-                        for k, node in enumerate(phase_nodes[true_phase])
-                        if node.temperature == ut
-                    ),
-                    None,
+            if false_node is None or true_node is None:
+                raise KeyError(
+                    f"Missing PhaseNode at T_c={Tc} for false={false_phase}, true={true_phase}"
                 )
 
-                if false_phase_node_index is None or true_phase_node_index is None:
-                    raise KeyError(
-                        f"Missing PhaseNode at T_c={ut} for false={false_phase}, true={true_phase}"
-                    )
-
-                transition_edge = TransitionEdge(
-                    phase_nodes[false_phase][false_phase_node_index],
-                    phase_nodes[true_phase][true_phase_node_index],
-                    self.phase_structure.transitions[j],
-                    len(phase_indexed_trans[false_phase]),
-                )
-
-                phase_indexed_trans[false_phase].append(transition_edge)
+            transition_edge = TransitionEdge(
+                false_node,
+                true_node,
+                transition,
+                len(phase_indexed_trans[false_phase]),
+            )
+            phase_indexed_trans[false_phase].append(transition_edge)
 
         return phase_indexed_trans
 
     def phase_nodes(self):
         nodes = []
+        temperatures = sorted(self.unique_transition_temperatures, reverse=True)
         for i, p in enumerate(self.phase_structure.phases):
             Tmin, Tmax = p.T[0], p.T[-1]  # assumes sorted
             nodes_i = [
                 PhaseNode(i, t)
-                for t in self.unique_transition_temperatures
+                for t in temperatures
                 if Tmax >= t >= Tmin
             ]
             nodes.append(nodes_i)
@@ -165,6 +156,10 @@ class PhaseHistoryAnalyser:
         for i in range(len(self.phase_structure.phases)):
             # phases that exist at the highest temperature are valid starting points
             if self.is_high_temperature_phase[i]:
+                if not phase_nodes[i]:
+                    phase_nodes[i].append(
+                        PhaseNode(i, self.phase_structure.phases[i].T[-1])
+                    )
                 paths.append(Path(phase_nodes[i][0]))
                 phase_nodes[i][0].paths.append(paths[-1])
 
@@ -534,9 +529,7 @@ class PhaseHistoryAnalyser:
 
         # Find if there is a reverse transition. This tells us that the forwards transition cannot occur below the
         # critical temperature of the reverse transition.
-        for p in phase_indexed_trans[transition_edge.transition.true_phase][
-            transition_edge.index + 1:
-        ]:
+        for p in phase_indexed_trans[transition_edge.transition.true_phase]:
             reverse_transition = p.transition
             if (
                 reverse_transition.properties.T_c
