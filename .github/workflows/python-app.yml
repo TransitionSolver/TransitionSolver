@@ -52,7 +52,7 @@ jobs:
     - name: Test script output
       continue-on-error: true
       run: |
-        python3 -m examples.command_line_interface rss 1 script_output input/RSS/RSS_BP3.txt
+        python3 -m examples.command_line_interface_PythonPotential rss 1 script_output input/RSS/RSS_BP3.txt
         sed -i '/^\s*"analysisTime"/d' tests/RSS_BP35ab2907aa2a62d9b479c42c639658bf8ef5b197f/phase_history.json script_output/phase_history.json
         numdiff tests/RSS_BP35ab2907aa2a62d9b479c42c639658bf8ef5b197f/phase_history.json script_output/phase_history.json
         numdiff tests/RSS_BP35ab2907aa2a62d9b479c42c639658bf8ef5b197f/phase_structure.dat script_output/phase_structure.dat
@@ -60,7 +60,7 @@ jobs:
       continue-on-error: true
       run: |
         mkdir -p RSS_new_BP4_output
-        python3 -m examples.command_line_interface rss 1 RSS_new_BP4_output input/RSS/RSS_new_BP4.txt
+        python3 -m examples.command_line_interface_PythonPotential rss 1 RSS_new_BP4_output input/RSS/RSS_new_BP4.txt
         sed -i '/^\s*"analysisTime"/d' tests/RSS_new_BP4_23_12_2025/phase_history.json RSS_new_BP4_output/phase_history.json
         numdiff tests/RSS_new_BP4_23_12_2025/phase_history.json RSS_new_BP4_output/phase_history.json
         numdiff tests/RSS_new_BP4_23_12_2025/phase_structure.dat RSS_new_BP4_output/phase_structure.dat

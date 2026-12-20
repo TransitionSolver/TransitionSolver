@@ -84,7 +84,7 @@ PhaseTracer action, run from the repository root in an environment where
 TransitionSolver is installed:
 
 ```bash
-python -m examples.command_line_interface_PT_Potential \
+python -m examples.command_line_interface \
   RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 0.9
 ```
 
@@ -104,9 +104,9 @@ model defaults, `<point>.pt.json`, then repeated `--pt-settings` files.
 Other ready-to-use models include:
 
 ```bash
-python -m examples.command_line_interface_PT_Potential \
+python -m examples.command_line_interface \
   ToyModel 1 output/Toy/Toy_BP1_PT input/Toy/Toy_BP1.txt
-python -m examples.command_line_interface_PT_Potential \
+python -m examples.command_line_interface \
   BminusL 1 output/BminusL/BmLTestPoint2_PT input/BminusL/BmLTestPoint2.txt
 ```
 
@@ -121,7 +121,7 @@ history analysis; the example above uses the working second point.
 To match the RSS PT-action benchmark tests exactly, use fixed `--vw 1`:
 
 ```bash
-python -m examples.command_line_interface_PT_Potential \
+python -m examples.command_line_interface \
   RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 1
 ```
 

@@ -11,7 +11,7 @@ import numpy as np
 from scipy.optimize import toms748
 
 from models.Archil_model import SMplusCubic
-from examples.command_line_interface import main
+from examples.command_line_interface_PythonPotential import main
 from examples.remake_nanograv_plots import get_report
 
 

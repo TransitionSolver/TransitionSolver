@@ -215,7 +215,7 @@ def plotPipeline(outputFolderName: str, scanIndex: int, numSamples: int):
 
 
 def debugScanPoint(outputFolderName: str, scanIndex: int, pointIndex: int):
-    import command_line_interface as cli
+    import command_line_interface_PythonPotential as cli
     parameterPoint = list(np.loadtxt(f'{outputFolderName}/{scanIndex}/{pointIndex}/parameter_point.txt'))
     cli.main(SMplusCubic, outputFolderName, 'run_supercool', [], parameterPoint, bDebug=True, bPlot=True,
         bUseBoltzmannSuppression=True)
