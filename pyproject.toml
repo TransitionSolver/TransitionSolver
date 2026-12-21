@@ -12,7 +12,6 @@ dependencies = [
   "matplotlib",
   "scipy",
   "numpy",
-  "cosmoTransitions",
   "click",
   "rich",
   "cppyy"
@@ -39,6 +38,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+ct = ["cosmoTransitions"]
 test = [
   "pytest",
   "pytest-mpl",

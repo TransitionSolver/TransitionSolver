@@ -16,7 +16,6 @@ import numpy as np
 from scipy import integrate, optimize
 
 from ..analysis.phase_structure import PhaseStructure
-from ..models.analysable_potential import AnalysablePotential
 from .giese_kappa import kappa_nu_model
 from . import hydrodynamics
 from ..phasetracer import read_phase_tracer
@@ -55,7 +54,7 @@ class AnalyseIndividualTransition:
         self,
         phase_structure: PhaseStructure,
         transition_report: dict,
-        potential: AnalysablePotential,
+        potential,
         use_bubble_sep=True,
         *,
         sound_wave_template,

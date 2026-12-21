@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from TransitionSolver import action, read_phase_tracer
 from TransitionSolver.analysis.transition_analysis import PD_DEFAULT_SETTINGS
@@ -19,6 +20,7 @@ FALSE_VACUUM_AT_190 = np.array([2.7185364877499842e-05, 645.4717470219503])
 TRUE_VACUUM_AT_190 = np.array([1.2354131737989441e-05, 632.050713823395])
 
 def test_action_ct():
+    pytest.importorskip("cosmoTransitions")
     phase_structure = read_phase_tracer(
         phase_tracer_file=BASELINE / "rss_bp1_phase_structure.dat"
     )
@@ -51,6 +53,7 @@ def test_action_pt():
 
 
 def test_action_ct_fixed_minima():
+    pytest.importorskip("cosmoTransitions")
     result = action.action_ct(
         RSS_BP1, 190.0, FALSE_VACUUM_AT_190, TRUE_VACUUM_AT_190, **PD_DEFAULT_SETTINGS
     )
@@ -58,6 +61,7 @@ def test_action_ct_fixed_minima():
     assert np.isclose(result, 2.1759622127052163)
 
 def test_action_ct_fixed_minima_exact_gh_vacua():
+    pytest.importorskip("cosmoTransitions")
     false_vacuum_gh = np.array([0.0013432334743053993, 645.471840707148])
     true_vacuum_gh = np.array([9.794807288519328e-06, 632.0499875974773])
     result = action.action_ct(

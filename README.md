@@ -34,6 +34,11 @@ This installs `PhaseTracer` in `$HOME/.TransitionSolver`. To use an alternative 
 export PHASETRACER=/path/to/your/phasetracer
 ```
 
+CosmoTransitions is optional. To use CT action or the legacy Python potentials,
+install `cosmoTransitions` in the same environment, or install TransitionSolver
+with the `ct` extra (`pip install '.[ct]'` from a repository checkout).
+For a pipx installation, use `pipx inject TransitionSolver cosmoTransitions`.
+
 # Command line interface
 
 TransitonSolver can be ran at the command-line. See:
