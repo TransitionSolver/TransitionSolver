@@ -41,7 +41,7 @@ def reconstruct_potential(results_folder: Path, saved_options: dict):
     model_header = saved_options.get("model_header") or f"{model}.hpp"
     model_lib = saved_options.get("model_lib")
     model_namespace = saved_options.get("model_namespace") or DEFAULT_NAMESPACE
-    point = np.loadtxt(point_file)
+    point = np.loadtxt(point_file, ndmin=1)
     potential_type = load_potential(
         model_header, model, model_lib, model_namespace
     )
