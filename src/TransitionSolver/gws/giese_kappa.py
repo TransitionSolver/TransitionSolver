@@ -5,6 +5,8 @@ Efficiency formula
 Based on https://arxiv.org/abs/2004.06995
 """
 
+import warnings
+
 import numpy as np
 from scipy.integrate import solve_ivp, quad
 
@@ -86,6 +88,14 @@ def kappa_nu_model(cs2, al, vp, use_cj=True, rv1=1e-10):
     # solve system of differential equations for \xi and w
     sol = solve_ivp(dxi_w_dv, [v0, v1], [xi0, w0], method="RK45", rtol=1e-7, atol=1e-10,
                     vectorized=True, dense_output=True)
+    if not sol.success:
+        warnings.warn(
+            f"ODE integration for kappa_nu_model failed: {sol.message} "
+            f"(cs2={cs2}, alpha={al}, vp={vp}, use_cj={use_cj}). "
+            "The returned efficiency may be unreliable.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
     def rho_fl_integrand(v):
         """

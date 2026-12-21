@@ -27,14 +27,19 @@ from . import (
     save_transition_outputs,
     save_gw_outputs
 )
-
-from .phasetracer import DEFAULT_NAMESPACE
+from pathlib import Path
+from .phasetracer import DEFAULT_NAMESPACE, phase_tracer_point
 from .settings import (
     create_pt_settings,
     deep_merge,
     load_json,
     load_model_settings,
     load_point_settings,
+)
+from .gws.analyser import (
+    transition_diagnostics,
+    transitions_with_percolation_temperature,
+    valid_transition_ids,
 )
 
 
@@ -50,6 +55,122 @@ LEVELS = {
     for k in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 }
 
+def analyse_and_save_gws(
+    potential,
+    transition_report,
+    phase_structure,
+    transition_ids,
+    valid_ids,
+    detector_names,
+    pta_names,
+    folder,
+    *,
+    show,
+    temperature_scan,
+    temperature_uncertainty,
+    include_all_transitions_with_perc_temp,
+):
+    """Calculate, display and save GWs after transition analysis."""
+    diagnostics = {}
+    if include_all_transitions_with_perc_temp:
+        diagnostics = {
+            transition_id: transition_diagnostics(
+                transition_report["transitions"][transition_id]
+            )
+            for transition_id in transition_ids
+        }
+        for transition_id, diagnostic in diagnostics.items():
+            for warning in diagnostic["Warnings"]:
+                console.print(f"Warning for transition {transition_id}: {warning}")
+            if (
+                temperature_uncertainty
+                and transition_report["transitions"][transition_id].get("T_f")
+                is None
+            ):
+                console.print(
+                    f"Warning for transition {transition_id}: The temperature-"
+                    "uncertainty calculation is skipped because there is no "
+                    "completion temperature."
+                )
+
+    detectors = [DETECTORS[name] for name in detector_names]
+    ptas = [PTAS[name] for name in pta_names]
+
+    with Status("Analyzing gravitational wave signal"):
+        if include_all_transitions_with_perc_temp:
+            analyser = gws.GWAnalyser(
+                potential,
+                transition_report,
+                phase_structure,
+                transition_ids=transition_ids,
+            )
+            gw_report = {
+                transition_id: analyser.gws[transition_id].report(*detectors)
+                for transition_id in transition_ids
+            }
+            for transition_id in diagnostics:
+                gw_report[transition_id]["Transition diagnostics"] = diagnostics[
+                    transition_id
+                ]
+        else:
+            analyser = gws.GWAnalyser(
+                potential,
+                transition_report,
+                phase_structure,
+                transition_ids=transition_ids,
+            )
+            gw_report = analyser.report(*detectors)
+        gw_figure = analyser.plot(detectors=detectors, ptas=ptas, show=show)
+
+    console.rule("[bold red]Gravitational waves")
+    rich.pretty.pprint(gw_report, console=console, max_length=10)
+
+    additional_ids = [
+        transition_id
+        for transition_id in transition_ids
+        if transition_id not in valid_ids
+    ]
+    with Status("Calculating and saving gravitational wave results"):
+        folder, path_dirs = save_gw_outputs(
+            transition_report,
+            gw_figure,
+            analyser,
+            detectors,
+            folder,
+            valid_ids,
+            temperature_scan=temperature_scan,
+            temperature_uncertainty=temperature_uncertainty,
+            ptas=ptas,
+            additional_transition_ids=additional_ids,
+            transition_diagnostics=diagnostics,
+        )
+
+    console.print(
+        Text.assemble(
+            "Gravitational wave results saved in: ",
+            (folder, "bold magenta"),
+        )
+    )
+    for path in path_dirs:
+        phases = " → ".join(str(phase) for phase in path["phases"])
+        transitions = ", ".join(path["transitions"])
+        console.print(
+            Text.assemble(
+                f"  Valid cosmological history path {path['index']} "
+                f"(phase sequence {phases}; transition IDs {transitions}): ",
+                (path["directory"], "bold magenta"),
+            )
+        )
+    for transition_id in additional_ids:
+        directory = (
+            Path(folder)
+            / "transitions_with_perc_temp"
+            / f"transition_{transition_id}"
+        )
+        console.print(f"  Additional transition {transition_id}: {directory}")
+
+    return folder, path_dirs
+
 
 @click.command()
 @click.option("--model", help="Model name", required=True, type=str)
@@ -58,14 +179,14 @@ LEVELS = {
     help="Model header-file",
     required=False,
     default=None,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, resolve_path=True),
 )
 @click.option(
     "--model-lib",
     help="Library for model if not header-only",
     required=False,
     default=None,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, resolve_path=True),
 )
 @click.option(
     "--model-namespace",
@@ -150,6 +271,26 @@ LEVELS = {
     default=None,
     type=str,
 )
+@click.option(
+    "--transitions-only",
+    help="Stop after saving the transition analysis",
+    is_flag=True,
+)
+@click.option(
+    "--temperature-scan",
+    help="Scan GW predictions over all valid saved temperatures",
+    is_flag=True,
+)
+@click.option(
+    "--temperature-uncertainty",
+    help="Save sampled GW prediction ranges near percolation",
+    is_flag=True,
+)
+@click.option(
+    "--include-all-transitions-with-perc-temp",
+    help="Also calculate GWs for every transition with a percolation temperature",
+    is_flag=True,
+)
 @click.pass_context
 def cli(
     ctx,
@@ -169,6 +310,10 @@ def cli(
     pt_point_settings,
     pt_settings,
     folder,
+    transitions_only,
+    temperature_scan,
+    temperature_uncertainty,
+    include_all_transitions_with_perc_temp,
 ):
     """
     Run TransitionSolver on a particular model and point
@@ -183,8 +328,9 @@ def cli(
     if model_header is None:
         model_header = f"{model}.hpp"
 
-    point = np.loadtxt(point_file_name)
+    point = np.loadtxt(point_file_name, ndmin=1)
     potential = load_potential(model_header, model, model_lib, model_namespace)(point)
+    fitted = phase_tracer_point(potential, point)
 
     with Status(f"Building PhaseTracer {model}"):
         exe_name = build_phase_tracer(
@@ -201,7 +347,7 @@ def cli(
 
         with Status(f"Running PhaseTracer {exe_name}"):
             phase_structure_raw = run_phase_tracer(
-                exe_name, point_file_name, pt_settings_file=pt_settings_file.name
+                exe_name, point=fitted, pt_settings_file=pt_settings_file.name
             )
 
     phase_structure = read_phase_tracer(phase_structure_raw)
@@ -217,50 +363,50 @@ def cli(
 
     with Status("Saving transition results"):
         folder = save_transition_outputs(
-            tr_report, tr_fig, phase_structure_raw, ctx, folder
+            tr_report,
+            tr_fig,
+            phase_structure_raw,
+            ctx,
+            folder,
         )
+        np.savetxt(Path(folder) / "parameter_point.txt", np.atleast_2d(fitted))
 
     console.rule("[bold red]Results")
     console.print(
         Text.assemble("Transition results saved to: ", (folder, "bold magenta"))
     )
 
-    if not any(path["valid"] and path["transitions"] for path in tr_report["paths"]):
+    if transitions_only:
+        return
+
+    valid_ids = valid_transition_ids(
+        tr_report,
+        include_all_transitions_with_perc_temp=include_all_transitions_with_perc_temp,
+    )
+    transition_ids = valid_ids
+    if include_all_transitions_with_perc_temp:
+        transition_ids = transitions_with_percolation_temperature(tr_report)
+
+    if not transition_ids:
         console.print(
             "No relevant transition detected in the phase history; "
             "skipping gravitational wave analysis."
         )
         return
 
-    detectors = [DETECTORS[d] for d in detector]
-    ptas = [PTAS[p] for p in pta]
-
-    with Status("Analyzing gravitational wave signal"):
-        analyser = gws.GWAnalyser(potential, tr_report, phase_structure)
-        gw_report = analyser.report(*detectors)
-        gw_fig = analyser.plot(detectors=detectors, ptas=ptas, show=show)
-
-    console.rule("[bold red]Gravitational waves")
-    console.print(gw_report)
-
-    with Status("Saving gravitational wave results"):
-        folder, gw_path_dirs = save_gw_outputs(
-            tr_report, gw_fig, analyser, detectors, folder
-        )
-
-    console.print(
-        Text.assemble(
-            "Gravitational wave results also saved in: ",
-            (folder, "bold magenta"),
-        )
+    analyse_and_save_gws(
+        potential,
+        tr_report,
+        phase_structure,
+        transition_ids,
+        valid_ids,
+        detector,
+        pta,
+        folder,
+        show=show,
+        temperature_scan=temperature_scan,
+        temperature_uncertainty=temperature_uncertainty,
+        include_all_transitions_with_perc_temp=(
+            include_all_transitions_with_perc_temp
+        ),
     )
-    for path in gw_path_dirs:
-        phases = " → ".join(str(p) for p in path["phases"])
-        transitions = ", ".join(path["transitions"])
-        console.print(
-            Text.assemble(
-                f"  Valid cosmological history path {path['index']} "
-                f"(phase sequence {phases}; transition IDs {transitions}): ",
-                (path["directory"], "bold magenta"),
-            )
-        )

@@ -1,0 +1,18 @@
+{
+    "Peak amplitude (sound waves)": 3.986880256668132e-14,
+    "Peak frequency (sound waves)": 0.000772347706389232,
+    "Bubble separation break frequency (sound waves)": 0.00032749672006818345,
+    "Peak amplitude (turbulence)": 1.1471292741602786e-16,
+    "Peak frequency (turbulence)": 0.0022058198912812163,
+    "Peak amplitude (collisions)": 0.0,
+    "Peak frequency (collisions)": 0.0,
+    "Signal-to-Noise Ratio": {
+        "LISA --- Analytic": 0.7179928618509552
+    },
+    "Bubble wall velocity": 1.0,
+    "Transition temperature": 69.5,
+    "Redshift temperature": 71.25994702088983,
+    "Kinetic energy fraction": 0.0036122944901856822,
+    "Upsilon": 0.2337454534050557,
+    "Length scale": 2703029947767.5576
+}

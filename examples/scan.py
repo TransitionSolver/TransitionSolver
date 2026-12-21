@@ -117,7 +117,7 @@ def print_result(mass, row):
 
 def main():
     header = "RSS_BP.hpp"
-    settings_file = Path(__file__).resolve().parent / (
+    settings_file = Path(__file__).resolve().parents[1] / (
         "src/TransitionSolver/settings/PT_settings_RSS_BP.json"
     )
     runner = build_phase_tracer(header)
