@@ -151,6 +151,28 @@ Then see the example `scan.py` for example usage. In that example, we perform a 
 
 `TransitionSolver` uses models written in C++ in `PhaseTracer`. A new model should implement either a `Potential` or `OneLoopPotential` base class.
 
+# Legacy Python potentials
+
+The Python-potential example requires CosmoTransitions (see Installation) and
+uses CT action with the legacy PhaseTracer runners. Set the absolute path to
+your PhaseTracer installation, including the trailing slash, in
+`config/config_user.json`, for example
+
+```json
+{"PhaseTracer_directory": "/path/to/PhaseTracer/"}
+```
+
+Run from the repository root:
+
+```bash
+python -m examples.command_line_interface_PythonPotential \
+  rss 1 output/RSS/RSS_BP3_CT input/RSS/RSS_BP3.txt --vw 1
+```
+
+This script uses the legacy model labels (`rss`, `rss_ht`, `toy`, `smpluscubic`,
+`bminusl`). For example, `rss` corresponds to the benchmark C++ model `RSS_BP`.
+The GW modes, `--vw` and `--gw-sources` are the same as in the C++-potential example.
+
 # Credit and citations
 
 The authors of `TransitionSolver` are Andrew Fowlie, Peter Athron, Csaba Balazs, Lachlan Morris, with the bulk of the original code having been developed by Lachlan Morris during his PhD. If you use `TransitionSolver`, please cite
