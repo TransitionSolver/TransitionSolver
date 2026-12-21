@@ -166,7 +166,23 @@ def _make_hydro_vars(phase, potential, T, delta_t, ground_state_energy=0.):
         phi = phase.find_phase_at_t(x, potential)
         return potential.free_energy_density(phi, x) - ground_state_energy
 
-    f, df, d2f = derivatives(free_energy, T, delta_t)
+    # At a phase endpoint, the central difference step can be zero.
+    # Use a one-sided stencil within the traced temperature range.
+    one_sided = T + delta_t == T or T - delta_t == T
+    if one_sided:
+        below = T - phase.T[0]
+        above = phase.T[-1] - T
+        delta_t = max(
+            0.0005 * phase.T[-1], 0.0001 * potential.get_temperature_scale()
+        )
+        if below >= above:
+            delta_t = -min(delta_t, below / 5)
+        else:
+            delta_t = min(delta_t, above / 5)
+        if T + delta_t == T:
+            raise ValueError(f"No temperature interval for derivatives at T={T}")
+
+    f, df, d2f = derivatives(free_energy, T, delta_t, one_sided=one_sided)
 
     # Pressure
     p = -f
