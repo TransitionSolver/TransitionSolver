@@ -3,12 +3,12 @@ import math
 import traceback
 
 from TransitionSolver.analysis.transition_analysis import TransitionAnalyser
-from TransitionSolver.models.supercool_model import SMplusCubic
-from TransitionSolver.models.analysable_potential import AnalysablePotential
-from TransitionSolver.models.toy_model import ToyModel
-from TransitionSolver.models.real_scalar_singlet_model_boltz import RealScalarSingletModel_Boltz
-from TransitionSolver.models.real_scalar_singlet_model_ht import RealScalarSingletModel_HT
-from TransitionSolver.models.BminusL import BminusL
+from TransitionSolver.LegacyPythonModels.supercool_model import SMplusCubic
+from TransitionSolver.LegacyPythonModels.analysable_potential import AnalysablePotential
+from TransitionSolver.LegacyPythonModels.toy_model import ToyModel
+from TransitionSolver.LegacyPythonModels.real_scalar_singlet_model_boltz import RealScalarSingletModel_Boltz
+from TransitionSolver.LegacyPythonModels.real_scalar_singlet_model_ht import RealScalarSingletModel_HT
+from TransitionSolver.LegacyPythonModels.BminusL import BminusL
 from TransitionSolver.analysis.phase_structure import PhaseStructure
 from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
 from TransitionSolver.analysis.transition_graph import Path

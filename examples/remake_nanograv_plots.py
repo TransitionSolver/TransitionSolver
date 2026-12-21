@@ -12,7 +12,7 @@ from scipy import optimize, interpolate
 
 from analysis import phase_structure
 from gws import hydrodynamics
-from models.Archil_model import SMplusCubic
+from TransitionSolver.LegacyPythonModels.supercool_model import SMplusCubic
 
 
 STYLE = {"text.usetex": True,

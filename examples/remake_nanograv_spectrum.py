@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 from gws.gw_analyser import GWAnalyser
 from gws.detectors.lisa import LISA
-from models.Archil_model import SMplusCubic
+from TransitionSolver.LegacyPythonModels.supercool_model import SMplusCubic
 from examples.scan_nanograv import partial_class
 from examples.pta_data import nanograv_15, ppta_dr3, epta_dr2_full
 

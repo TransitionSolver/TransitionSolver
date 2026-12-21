@@ -153,6 +153,8 @@ Then see the example `scan.py` for example usage. In that example, we perform a 
 
 # Legacy Python potentials
 
+The legacy models are in `src/TransitionSolver/LegacyPythonModels/`.
+
 The Python-potential example requires CosmoTransitions (see Installation) and
 uses CT action with the legacy PhaseTracer runners. Set the absolute path to
 your PhaseTracer installation, including the trailing slash, in

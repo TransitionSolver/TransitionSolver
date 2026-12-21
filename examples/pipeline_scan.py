@@ -14,13 +14,13 @@ from pathos.multiprocessing import ProcessingPool as Pool
 
 
 
-from src.TransitionSolver.models.supercool_model import SMplusCubic
+from src.TransitionSolver.LegacyPythonModels.supercool_model import SMplusCubic
 from src.TransitionSolver.analysis.phase_structure import PhaseStructure
 from src.TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
 from src.TransitionSolver.analysis.transition_graph import Path
 from src.TransitionSolver.analysis.transition_analysis import TransitionAnalyser, ActionSampler
 from src.TransitionSolver.analysis import phase_structure
-from src.TransitionSolver.models.analysable_potential import AnalysablePotential
+from src.TransitionSolver.LegacyPythonModels.analysable_potential import AnalysablePotential
 from TransitionSolver import read_phase_tracer
 
 
