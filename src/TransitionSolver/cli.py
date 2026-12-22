@@ -25,6 +25,7 @@ from . import (
     read_phase_tracer,
     run_phase_tracer,
     find_phase_history,
+    load_action_fits,
     plot_summary,
     save_transition_outputs,
     save_gw_outputs
@@ -297,6 +298,11 @@ def analyse_and_save_gws(
     type=bool,
 )
 @click.option(
+    "--action-fits",
+    help="JSON file of PhaseTracer action fits for this model point",
+    type=click.Path(exists=True, dir_okay=False),
+)
+@click.option(
     "--pt-model-settings",
     help="JSON file of PhaseTracer settings for this model",
     required=False,
@@ -360,6 +366,7 @@ def cli(
     level,
     force,
     action_ct,
+    action_fits,
     pt_model_settings,
     pt_point_settings,
     pt_settings,
@@ -405,10 +412,12 @@ def cli(
             )
 
     phase_structure = read_phase_tracer(phase_structure_raw)
+    fits = load_action_fits(action_fits) if action_fits is not None else None
 
     with Status("Analyzing phase history"):
         tr_report = find_phase_history(
-            potential, phase_structure, bubble_wall_velocity=vw, action_ct=action_ct
+            potential, phase_structure, bubble_wall_velocity=vw, action_ct=action_ct,
+            action_fits=fits,
         )
         tr_fig = plot_summary(tr_report, show=show)
 

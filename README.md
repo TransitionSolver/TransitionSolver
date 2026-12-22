@@ -129,6 +129,25 @@ With this option, transitions with $T_p$ but no completion temperature $T_f$ rec
 
 A single temperature can be evaluated from Python with `analyser.transition_at_temperature(transition_id, temperature)`; temperatures must lie between $T_c$ and $T_f$.
 
+## Precomputed PhaseTracer action fits
+
+Pass `--action-fits fits.json` to `ts`, or use
+`find_phase_history(potential, phase_structure, action_fits=load_action_fits("fits.json"))`
+from Python. Import both functions from `TransitionSolver`. Use a fit file
+generated for the same model point and PhaseTracer phase structure.
+
+The file contains a `transitions` array. Each entry specifies the transition
+`id`, symmetry `key`, `false_phase`, `true_phase`, `T_c`, `T_min`, `T_max`,
+and `coefficients`. Temperatures are in GeV. List the PhaseTracer polynomial
+coefficients in ascending powers of temperature. The polynomial represents
+`S3(T) * (T_c - T)^2`, so TransitionSolver divides it by `(T_c - T)^2` to
+obtain `S3`.
+
+The fit is used between `T_min` and `T_max` inclusive. A missing curve,
+temperature outside the interval, or invalid fitted action uses the configured
+direct solver. The transition report records the number of evaluations from
+each source under `action_fit_usage`.
+
 # Use as a library and scanning
 
 You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)

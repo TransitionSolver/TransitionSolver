@@ -399,6 +399,20 @@ class ActionSampler:
                 if abs(to_field_config[i]) < field_separation_scale:
                     to_field_config[i] = 0.0
 
+        usage = self.transitionAnalyser.properties.action_fit_usage
+        if usage is not None:
+            fit = self.transitionAnalyser.action_fit
+            if fit is None:
+                usage["direct_no_fit"] += 1
+            elif not fit.contains(T):
+                usage["direct_outside_fit"] += 1
+            else:
+                fitted_action = fit.evaluate(T)
+                if fitted_action is not None:
+                    usage["fitted"] += 1
+                    return fitted_action
+                usage["direct_invalid_fit"] += 1
+
         return self.evaluate_action_supplied(T, from_field_config, to_field_config)
 
     def evaluate_action_supplied(self, T, false_vacuum, true_vacuum) -> float:
@@ -498,6 +512,8 @@ class TransitionAnalyser:
         allow_errors_tn=True,
         perc_threshold_pf=0.71,
         completion_threshold=1e-2,
+        action_fit=None,
+        record_action_fit=False,
     ):
         """
         Optimisation: check whether completion can occur before reaching T=0. If it cannot, stop the transition analysis.
@@ -514,6 +530,11 @@ class TransitionAnalyser:
         self.Tmax = Tmax
         self.default_bubble_wall_velocity = bubble_wall_velocity
         self.action_ct = action_ct
+        self.action_fit = action_fit
+        if record_action_fit or action_fit is not None:
+            self.properties.action_fit_usage = dict(
+                fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
+            )
         self.check_possible_completion = check_possible_completion
         self.analyse_past_completion = analyse_past_completion
         self.allow_errors_tn = allow_errors_tn

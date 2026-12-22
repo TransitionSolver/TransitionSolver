@@ -9,10 +9,16 @@ from .transition_graph import TransitionEdge, Path, PhaseNode
 
 
 class PhaseHistoryAnalyser:
-    def __init__(self, potential, phase_structure):
+    def __init__(self, potential, phase_structure, *, action_fits=None):
         self.potential = potential
         self.phase_structure = phase_structure
+        self.action_fits = action_fits
         self.paths = []
+        if action_fits is not None:
+            transitions = {t.ID: t for t in phase_structure.transitions}
+            for transition_id, fit in action_fits.items():
+                if transition_id not in transitions or not fit.matches(transitions[transition_id]):
+                    raise ValueError(f"Action fit does not match phase structure for transition {transition_id}")
 
     def report(self):
         """
@@ -210,6 +216,8 @@ class PhaseHistoryAnalyser:
                 self.phase_structure.ground_state_energy_density,
                 Tmin=Tmin,
                 Tmax=Tmax,
+                action_fit=None if self.action_fits is None else self.action_fits.get(transition.ID),
+                record_action_fit=self.action_fits is not None,
                 **kwargs,
             )
             ta.analyse()
