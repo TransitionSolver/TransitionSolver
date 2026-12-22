@@ -146,6 +146,7 @@ class AnalyseIndividualTransition:
             self.potential,
             self.transition_temp,
             self._ground_state_energy_density,
+            check_sound_speeds=True,
         )
 
         self.hydro_redshift_temp = hydrodynamics.make_hydro_vars(
@@ -154,6 +155,7 @@ class AnalyseIndividualTransition:
             self.potential,
             self.redshift_temp,
             self._ground_state_energy_density,
+            check_sound_speeds=True,
         )
 
     @cached_property
@@ -165,6 +167,7 @@ class AnalyseIndividualTransition:
             self.potential,
             self.completion_temp_Tf,
             self._ground_state_energy_density,
+            check_sound_speeds=True,
         )
 
     @property
@@ -273,9 +276,6 @@ class AnalyseIndividualTransition:
         """
         @returns Kinetic energy fraction
         """
-        if self.hydro_transition_temp.soundSpeedSqTrue <= 0:
-            return 0.0
-
         K = self.kappa_sw * self.hydro_transition_temp.available_energy_fraction
 
         if K > 1:
