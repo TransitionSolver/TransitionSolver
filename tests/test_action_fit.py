@@ -1,0 +1,181 @@
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from TransitionSolver import PhaseTracerActionFit, action_fit_context, find_phase_history, load_action_fits
+from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
+from TransitionSolver.analysis.phase_structure import Phase, PhaseStructure, Transition, TransitionProperties
+from TransitionSolver.analysis.transition_analysis import ActionSampler, TransitionAnalyser
+
+
+def fit(**overrides):
+    return PhaseTracerActionFit(**(
+        dict(id=0, key=0, false_phase=0, true_phase=1, T_c=10.0,
+             T_min=2.0, T_max=8.0, coefficients=(5.0, 2.0))
+        | overrides
+    ))
+
+
+def test_fit_units_and_domain():
+    curve = fit()
+    assert curve.evaluate(5.0) == pytest.approx(0.6)
+    assert curve.evaluate(2.0) == pytest.approx(9 / 64)
+    assert curve.evaluate(8.0) == pytest.approx(21 / 4)
+    for T in (0.0, 1.99, 8.01, 10.0, np.nan):
+        assert curve.evaluate(T) is None
+
+
+@pytest.mark.parametrize("overrides", (
+    {"T_max": 10.0}, {"T_min": -1.0}, {"coefficients": (float("nan"),)},
+))
+def test_invalid_fit(overrides):
+    with pytest.raises(ValueError):
+        fit(**overrides)
+
+
+def test_load_and_reject_mismatched_transition(tmp_path):
+    path = tmp_path / "fits.json"
+    path.write_text(json.dumps({"transitions": [vars(fit())]}))
+    fits = load_action_fits(path)
+    assert fits == {0: fit()}
+    transition = SimpleNamespace(
+        ID=0, key=1, false_phase=0, true_phase=1,
+        properties=TransitionProperties(T_c=10.0),
+    )
+    with pytest.raises(ValueError, match="does not match phase structure"):
+        PhaseHistoryAnalyser(None, SimpleNamespace(transitions=[transition]), action_fits=fits)
+
+
+def single_transition():
+    return PhaseStructure(
+        phases=[
+            Phase(0, np.array([[0., 0., 0.], [12., 0., 0.]])),
+            Phase(1, np.array([[0., -1., 1.], [10., 0., 1.]])),
+        ],
+        transitions=[Transition(np.array([0, 1, 10., 0, 0, 0]))],
+        paths=[[0]],
+    )
+
+
+@pytest.mark.parametrize("change", [
+    {"model": "another_model"},
+    {"parameter_point": [2.]},
+    {"pt_settings": {"phase_finder": {"seed": 1}}},
+    {"potential_settings": {"xi": 1.}},
+])
+def test_fit_file_context(tmp_path, change):
+    potential = SimpleNamespace(get_xi=lambda: 0.)
+    context = action_fit_context(potential, [1.], {})
+    path = tmp_path / "fits.json"
+    path.write_text(json.dumps({"context": context | change, "transitions": [vars(fit())]}))
+    with pytest.raises(ValueError, match="context does not match"):
+        find_phase_history(
+            potential, single_transition(), action_fits=load_action_fits(path),
+            parameter_point=[1.], pt_settings={},
+        )
+
+
+def test_unverified_curve_falls_back():
+    with pytest.warns(RuntimeWarning, match="no fit context"):
+        analyser = PhaseHistoryAnalyser(None, single_transition(), action_fits={0: fit()})
+    assert analyser.action_fits == {}
+
+
+@pytest.mark.parametrize("hybrid_first", [True, False])
+def test_reusing_phase_structure(monkeypatch, tmp_path, hybrid_first):
+    potential = SimpleNamespace(minimum_temperature=0., get_temperature_scale=lambda: 10.)
+    structure = single_transition()
+    context = action_fit_context(potential, [1.], {})
+    path = tmp_path / "fits.json"
+    path.write_text(json.dumps({"context": context, "transitions": [vars(fit())]}))
+    curves = load_action_fits(path)
+    calls = []
+
+    def analyse(self):
+        assert self.properties.T_p is None
+        calls.append(self.action_fit is not None)
+        self.properties.T = [5.]
+        self.properties.T_p = 5. if self.action_fit else 4.
+        self.properties.T_f = 3.
+
+    monkeypatch.setattr(TransitionAnalyser, "analyse", analyse)
+    modes = [hybrid_first, not hybrid_first, True, False]
+    reports = [
+        find_phase_history(
+            potential, structure, action_fits=curves if hybrid else None,
+            parameter_point=[1.], pt_settings={},
+        )["transitions"]["0"]
+        for hybrid in modes
+    ]
+    assert calls == modes
+    for hybrid, report in zip(modes, reports):
+        assert report["T_p"] == (5. if hybrid else 4.)
+        assert ("action_fit_usage" in report) == hybrid
+
+
+def make_sampler(curve):
+    analyser = SimpleNamespace(
+        potential=SimpleNamespace(get_field_scale=lambda: 1.0),
+        fromPhase=SimpleNamespace(find_phase_at_t=lambda *_: np.array([0.0])),
+        toPhase=SimpleNamespace(find_phase_at_t=lambda *_: np.array([1.0])),
+        Tmin=0.0, Tmax=10.0,
+        action_fit=curve,
+        properties=TransitionProperties(action_fit_usage=dict(
+            fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
+            direct_validation=0, direct_rejected_fit=0,
+        )),
+    )
+    return ActionSampler(analyser, 80, 200, 3)
+
+
+@pytest.mark.parametrize(("curve", "T", "source", "expected"), (
+    (fit(), 5.0, "fitted", 0.6),
+    (fit(), 9.0, "direct_outside_fit", 42.0),
+    (None, 5.0, "direct_no_fit", 42.0),
+    (fit(coefficients=(-1.0,)), 5.0, "direct_invalid_fit", 42.0),
+))
+def test_action_sampler_routes_and_counts(curve, T, source, expected, monkeypatch):
+    sampler = make_sampler(curve)
+    usage = sampler.transitionAnalyser.properties.action_fit_usage
+    comparisons = []
+
+    def direct(temperature, *_):
+        comparisons.append(temperature)
+        if source == "fitted":
+            return curve.evaluate(temperature)
+        return 42.0
+
+    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    assert sampler.evaluate_action(T) == pytest.approx(expected)
+    assert usage[source] == 1
+    if source == "fitted":
+        assert sampler.evaluate_action(6.) == pytest.approx(curve.evaluate(6.))
+        assert len(set(comparisons)) == len(comparisons) == usage["direct_validation"] == 3
+    else:
+        assert comparisons == [T]
+        assert usage["direct_validation"] == 0
+
+
+@pytest.mark.parametrize("bad_value", [None, np.nan, 0., -1., 127.33])
+def test_failed_validation_disables_whole_curve(monkeypatch, bad_value):
+    # This polynomial gives S3/T = 140 at every temperature.
+    sampler = make_sampler(fit(coefficients=(0., 14000., -2800., 140.)))
+    usage = sampler.transitionAnalyser.properties.action_fit_usage
+    calls = []
+
+    def direct(T, *_):
+        calls.append(T)
+        if len(calls) == 1:
+            return 140. * T
+        if len(calls) == 2:
+            return None if bad_value is None else bad_value * T
+        return 127.33 * T
+
+    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    for T in (4., 5.):
+        assert sampler.evaluate_action(T) == pytest.approx(127.33 * T)
+    assert usage["fitted"] == 0
+    assert usage["direct_validation"] == usage["direct_rejected_fit"] == 2
+    assert len(calls) == 4

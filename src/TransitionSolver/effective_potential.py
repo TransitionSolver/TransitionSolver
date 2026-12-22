@@ -130,4 +130,7 @@ def load_potential(
         Mix together C++ class with Python functionality
         """
 
+        # cppyy gives the wrapper a process-dependent dispatcher name.
+        model_name = Potential.__cpp_name__
+
     return ExtendedPotential
