@@ -9,6 +9,9 @@ import logging
 from typing import Union
 
 import numpy as np
+from cosmoTransitions.helper_functions import IntegrationError
+from cosmoTransitions.pathDeformation import DeformationError
+from cosmoTransitions.tunneling1D import PotentialError
 from scipy.interpolate import BarycentricInterpolator
 
 from .integration import LinearHelper, CubedHelper
@@ -19,6 +22,9 @@ from ..gws.hydrodynamics import HydroVars, hubble_squared_from_energy_density
 
 
 logger = logging.getLogger(__name__)
+
+# Absolute error in the exponent of the thermal nucleation rate.
+MAX_FIT_EXPONENT_ERROR = 1.0
 
 
 class ActionSample:
@@ -83,6 +89,7 @@ class ActionSampler:
         self.Tmin = transitionAnalyser.Tmin
         self.Tmax = transitionAnalyser.Tmax
         self.action_ct = action_ct
+        self.fit_accepted = None
         self.force_on_axis = force_on_axis
         self.pd_settings = PD_DEFAULT_SETTINGS | kwargs
 
@@ -378,10 +385,7 @@ class ActionSampler:
         idx = np.searchsorted([d.T for d in self.lower_s_on_t_data], data.T)
         self.lower_s_on_t_data.insert(idx, data)
 
-    def evaluate_action(self, T) -> float:
-        """
-        @returns Action at specific temperature
-        """
+    def _field_configurations(self, T):
         from_field_config = self.fromPhase.find_phase_at_t(T, self.potential)
         to_field_config = self.toPhase.find_phase_at_t(T, self.potential)
         field_separation_scale = 0.001 * self.potential.get_field_scale()
@@ -399,20 +403,58 @@ class ActionSampler:
                 if abs(to_field_config[i]) < field_separation_scale:
                     to_field_config[i] = 0.0
 
-        usage = self.transitionAnalyser.properties.action_fit_usage
-        if usage is not None:
-            fit = self.transitionAnalyser.action_fit
-            if fit is None:
-                usage["direct_no_fit"] += 1
-            elif not fit.contains(T):
-                usage["direct_outside_fit"] += 1
-            else:
-                fitted_action = fit.evaluate(T)
-                if fitted_action is not None:
-                    usage["fitted"] += 1
-                    return fitted_action
-                usage["direct_invalid_fit"] += 1
+        return from_field_config, to_field_config
 
+    def _validate_fit(self, fit, usage):
+        # Check before accepting any fitted sample so a rejection cannot leave
+        # a partly fitted nucleation history in the integration.
+        target = 0.5 * (self.minSonTThreshold + self.maxSonTThreshold)
+        points = fit.validation_points(self.Tmin, self.Tmax, target)
+        if not points:
+            return False
+        for T, fitted in points:
+            try:
+                vacua = self._field_configurations(T)
+                usage["direct_validation"] += 1
+                direct = self.evaluate_action_supplied(T, *vacua)
+            except (RuntimeError, ValueError, ArithmeticError, IntegrationError, DeformationError, PotentialError) as exc:
+                logger.warning("Action fit validation failed at T=%g: %s", T, exc)
+                return False
+            if direct is None or not np.isfinite(direct) or direct <= 0:
+                return False
+            if abs(fitted - direct) / T > MAX_FIT_EXPONENT_ERROR:
+                logger.warning("Rejecting action fit at T=%g: fitted S3/T=%g, direct=%g", T, fitted / T, direct / T)
+                return False
+        return True
+
+    def _fitted_action(self, T):
+        usage = self.transitionAnalyser.properties.action_fit_usage
+        fit = self.transitionAnalyser.action_fit
+        if fit is None:
+            if usage is not None:
+                usage["direct_no_fit"] += 1
+            return None
+        if not fit.contains(T):
+            usage["direct_outside_fit"] += 1
+            return None
+        value = fit.evaluate(T)
+        if value is None:
+            usage["direct_invalid_fit"] += 1
+            return None
+        if self.fit_accepted is None:
+            self.fit_accepted = self._validate_fit(fit, usage)
+        if not self.fit_accepted:
+            usage["direct_rejected_fit"] += 1
+            return None
+        usage["fitted"] += 1
+        return value
+
+    def evaluate_action(self, T) -> float:
+        """Return S3 for the requested temperature."""
+        from_field_config, to_field_config = self._field_configurations(T)
+        fitted = self._fitted_action(T)
+        if fitted is not None:
+            return fitted
         return self.evaluate_action_supplied(T, from_field_config, to_field_config)
 
     def evaluate_action_supplied(self, T, false_vacuum, true_vacuum) -> float:
@@ -534,6 +576,7 @@ class TransitionAnalyser:
         if record_action_fit or action_fit is not None:
             self.properties.action_fit_usage = dict(
                 fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
+                direct_validation=0, direct_rejected_fit=0,
             )
         self.check_possible_completion = check_possible_completion
         self.analyse_past_completion = analyse_past_completion

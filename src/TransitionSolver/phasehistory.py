@@ -13,6 +13,7 @@ from .phasetracer import read_phase_tracer
 def find_phase_history(
     potential, phase_structure=None, phase_tracer_file=None,
     bubble_wall_velocity=None, action_ct=False, *, action_fits=None,
+    parameter_point=None, pt_settings=None, potential_settings=None,
 ):
     """
     @param potential Effective potential
@@ -21,6 +22,9 @@ def find_phase_history(
     @param bubble_wall_velocity Bubble wall velocity
     @param action_fits Optional mapping of transition IDs to PhaseTracerActionFit.
         Missing or unusable fits fall back to the configured direct action solver.
+    @param parameter_point Current parameter vector sent to PhaseTracer.
+    @param pt_settings Merged PhaseTracer settings for this run.
+    @param potential_settings Additional model-specific settings for fit validation.
 
     @returns Report phase history from PhaseTracer output
     """
@@ -31,7 +35,10 @@ def find_phase_history(
         raise RuntimeError(
             'No valid transition path to the current phase of the Universe')
 
-    analyser = PhaseHistoryAnalyser(potential, phase_structure, action_fits=action_fits)
+    analyser = PhaseHistoryAnalyser(
+        potential, phase_structure, action_fits=action_fits, parameter_point=parameter_point,
+        pt_settings=pt_settings, potential_settings=potential_settings,
+    )
     analyser.analyse(bubble_wall_velocity=bubble_wall_velocity, action_ct=action_ct)
     return analyser.report()
 

@@ -4,21 +4,43 @@ Analyse phase history
 """
 
 import math
+import warnings
+from copy import copy
+
+from ..action_fit import action_fit_context
+from .phase_structure import TransitionProperties
 from .transition_analysis import TransitionAnalyser
 from .transition_graph import TransitionEdge, Path, PhaseNode
 
 
 class PhaseHistoryAnalyser:
-    def __init__(self, potential, phase_structure, *, action_fits=None):
+    def __init__(
+        self, potential, phase_structure, *, action_fits=None,
+        parameter_point=None, pt_settings=None, potential_settings=None,
+    ):
         self.potential = potential
         self.phase_structure = phase_structure
-        self.action_fits = action_fits
+        self.action_fits = None if action_fits is None else {}
         self.paths = []
-        if action_fits is not None:
+        if action_fits:
             transitions = {t.ID: t for t in phase_structure.transitions}
+            context = None
             for transition_id, fit in action_fits.items():
                 if transition_id not in transitions or not fit.matches(transitions[transition_id]):
                     raise ValueError(f"Action fit does not match phase structure for transition {transition_id}")
+                if fit.context is None:
+                    warnings.warn(
+                        f"Transition {transition_id} has no fit context. Using the direct solver.",
+                        RuntimeWarning, stacklevel=2,
+                    )
+                    continue
+                if context is None:
+                    context = action_fit_context(
+                        potential, parameter_point, pt_settings, potential_settings=potential_settings,
+                    )
+                if fit.context != context:
+                    raise ValueError(f"Action fit context does not match the current run for transition {transition_id}")
+                self.action_fits[transition_id] = fit
 
     def report(self):
         """
@@ -247,6 +269,17 @@ class PhaseHistoryAnalyser:
         return expanded
 
     def analyse(self, bubble_wall_velocity=None, action_ct=False):
+        # Keep the phase arrays and paths. The analysed flag only deduplicates
+        # transitions within one history, never across direct and hybrid runs.
+        if self.action_fits is not None or any(t.properties.analysed for t in self.phase_structure.transitions):
+            self.phase_structure = copy(self.phase_structure)
+            self.phase_structure.transitions = [copy(t) for t in self.phase_structure.transitions]
+            for transition in self.phase_structure.transitions:
+                properties = transition.properties
+                transition.properties = TransitionProperties(
+                    analysed=False, T_c=properties.T_c, subcritical=properties.subcritical,
+                )
+
         # if there are no paths in phase_structure, set paths empty and return
         if not self.phase_structure.paths:
             self.paths = []

@@ -417,7 +417,7 @@ def cli(
     with Status("Analyzing phase history"):
         tr_report = find_phase_history(
             potential, phase_structure, bubble_wall_velocity=vw, action_ct=action_ct,
-            action_fits=fits,
+            action_fits=fits, parameter_point=fitted, pt_settings=pt_settings,
         )
         tr_fig = plot_summary(tr_report, show=show)
 

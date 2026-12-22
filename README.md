@@ -131,10 +131,28 @@ A single temperature can be evaluated from Python with `analyser.transition_at_t
 
 ## Precomputed PhaseTracer action fits
 
-Pass `--action-fits fits.json` to `ts`, or use
-`find_phase_history(potential, phase_structure, action_fits=load_action_fits("fits.json"))`
-from Python. Import both functions from `TransitionSolver`. Use a fit file
-generated for the same model point and PhaseTracer phase structure.
+Pass `--action-fits fits.json` to `ts`. When exporting fits, store the result of
+`TransitionSolver.action_fit_context(potential, parameter_point, pt_settings)`
+under the top-level JSON key `context`. Use the parameter vector passed to
+PhaseTracer and the merged settings dictionary (`{}` for no overrides).
+The helper records the model name and available getters for the daisy method,
+gauge parameter, renormalization scale, Boltzmann suppression and Goldstone
+resummation. In Python, pass any additional model settings as
+`potential_settings` to both the helper and the analysis.
+
+Supply the current run's inputs independently when using the Python API.
+
+```python
+from TransitionSolver import find_phase_history, load_action_fits
+
+report = find_phase_history(
+    potential, phase_structure, action_fits=load_action_fits("fits.json"),
+    parameter_point=parameter_point, pt_settings=pt_settings,
+)
+```
+
+Mismatched context or transition identifiers raise an error. Legacy curves
+without context trigger a warning and use the direct solver.
 
 The file contains a `transitions` array. Each entry specifies the transition
 `id`, symmetry `key`, `false_phase`, `true_phase`, `T_c`, `T_min`, `T_max`,
@@ -143,10 +161,18 @@ coefficients in ascending powers of temperature. The polynomial represents
 `S3(T) * (T_c - T)^2`, so TransitionSolver divides it by `(T_c - T)^2` to
 obtain `S3`.
 
-The fit is used between `T_min` and `T_max` inclusive. A missing curve,
-temperature outside the interval, or invalid fitted action uses the configured
-direct solver. The transition report records the number of evaluations from
-each source under `action_fit_usage`.
+Before accepting a fitted value, the sampler checks one temperature in each
+third of the overlap between the fit and analysis intervals. It chooses the
+candidate closest in `S3/T` to the middle of the sampling window in each third.
+A failed check or an absolute difference above 1 in `S3/T` disables the curve
+for this transition. This is a spot check with a numerical tolerance.
+Errors between probes can still affect the nucleation rate.
+
+The configured direct solver handles missing or rejected curves, invalid values
+and temperatures outside the inclusive fit interval. The transition report's
+`action_fit_usage` counts extra solver calls under `direct_validation` and
+in-range calls after rejection under `direct_rejected_fit`. Sum all `direct_`
+counts to include the validation cost.
 
 # Use as a library and scanning
 
