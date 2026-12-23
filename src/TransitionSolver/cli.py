@@ -7,8 +7,6 @@ import logging
 import json
 import tempfile
 
-from pathlib import Path
-
 import click
 import numpy as np
 import rich
@@ -29,8 +27,15 @@ from . import (
     save_transition_outputs,
     save_gw_outputs
 )
-
+from pathlib import Path
 from .phasetracer import DEFAULT_NAMESPACE, phase_tracer_point
+from .settings import (
+    create_pt_settings,
+    deep_merge,
+    load_json,
+    load_model_settings,
+    load_point_settings,
+)
 from .gws.analyser import (
     transition_diagnostics,
     transitions_with_percolation_temperature,
@@ -49,65 +54,6 @@ LEVELS = {
     k.lower(): getattr(logging, k)
     for k in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 }
-
-
-def deep_merge(a: dict, b: dict) -> dict:
-    """Return a merged dict where b overwrites a recursively."""
-    out = dict(a)
-    for k, v in b.items():
-        # check both values are dictionaries and recurse if true
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = deep_merge(out[k], v)
-        else:
-            out[k] = v
-    return out
-
-
-def load_json(path: str | Path) -> dict:
-    if Path(path).exists():
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {}
-
-
-def load_point_settings(point_settings_file, point_file_name: str) -> dict:
-    """
-    If no file supplied try point file name but with pt.json suffix
-    """
-    if point_settings_file is None:
-        point_settings_file = Path(point_file_name).with_suffix(".pt.json")
-    return load_json(point_settings_file)
-
-
-def load_model_settings(model_settings_file, model: str) -> dict:
-    """
-    If no file supplied, try
-
-    src/TransitionSolver/settings/PT_settings_<MODEL>.json
-    """
-    if model_settings_file is None:
-        base_dir = Path(__file__).resolve().parent
-        model_settings_file = base_dir / "settings" / f"PT_settings_{model}.json"
-    return load_json(model_settings_file)
-
-
-def create_pt_settings(
-    model_settings_file, point_settings_file, model, point_file_name, *other_files
-):
-    """
-    Create settings for PhaseTracer by resolving settings files in precedence order:
-
-    model settings -> point settings -> repeated --pt-settings (applied last)
-    """
-    model_settings = load_model_settings(model_settings_file, model)
-    point_settings = load_point_settings(point_settings_file, point_file_name)
-    other_settings = [load_json(name) for name in other_files]
-
-    pt_settings = model_settings.copy()
-    for settings in [point_settings, *other_settings]:
-        pt_settings = deep_merge(pt_settings, settings)
-    return pt_settings
-
 
 def analyse_and_save_gws(
     potential,

@@ -12,7 +12,6 @@ dependencies = [
   "matplotlib",
   "scipy",
   "numpy",
-  "cosmoTransitions",
   "click",
   "rich",
   "cppyy"
@@ -39,6 +38,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+ct = ["cosmoTransitions"]
 test = [
   "pytest",
   "pytest-mpl",
@@ -61,7 +61,7 @@ addopts = "--mpl"
 filterwarnings = ["ignore::Warning:cosmoTransitions*"]
 
 [tool.setuptools.package-data]
-"TransitionSolver" = ["geff/*.csv", "gws/detectors/*.txt", "gws/detectors/*.csv", "settings/*.json", "interface.cpp", "RSS_BP.hpp", "SuperCoolModel_BP.hpp", "models/util/*.csv"]
+"TransitionSolver" = ["geff/*.csv", "gws/detectors/*.txt", "gws/detectors/*.csv", "settings/*.json", "interface.cpp", "RSS_BP.hpp", "SuperCoolModel_BP.hpp", "LegacyPythonModels/util/*.csv"]
 
 [project.scripts]
 ts = "TransitionSolver.cli:cli"
