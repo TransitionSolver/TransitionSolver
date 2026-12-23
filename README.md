@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Logo/TransitionSolver_Logo.png" alt="TransitionSolver logo" width="600">
+</p>
+
 <h1 align="center">
 TransitionSolver
 </h1>
@@ -13,7 +17,7 @@ TransitionSolver
 
 **TransitionSolver** is a Python3 software package for solving properties of cosmological phase transitions and plotting the gravitational wave spectrum for Standard Model extensions with any number of scalar fields.
 
-# Installation 
+## Installation 
 
 `TransitionSolver` requires `PhaseTracer` v2.2.2 or newer, which has several dependencies. On Ubuntu/debian-based systems, the dependencies may be installed by
 ```bash
@@ -34,7 +38,7 @@ This installs `PhaseTracer` in `$HOME/.TransitionSolver`. To use an alternative 
 export PHASETRACER=/path/to/your/phasetracer
 ```
 
-# Command line interface
+## Command line interface
 
 TransitonSolver can be ran at the command-line. See:
 
@@ -129,7 +133,7 @@ With this option, transitions with $T_p$ but no completion temperature $T_f$ rec
 
 A single temperature can be evaluated from Python with `analyser.transition_at_temperature(transition_id, temperature)`; temperatures must lie between $T_c$ and $T_f$.
 
-# Use as a library and scanning
+## Use as a library and scanning
 
 You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)
 ```bash
@@ -137,13 +141,13 @@ pip install git+https://github.com/TransitionSolver/TransitionSolver
 ```
 Then see the example `scan.py` for example usage. In that example, we perform a scan in the real scalar singlet (RSS) model.
 
-# Defining a model
+## Defining a model
 
 `TransitionSolver` uses models written in C++ in `PhaseTracer`. A new model should implement either a `Potential` or `OneLoopPotential` base class.
 
-# Credit and citations
+## Credit and citations
 
-The authors of `TransitionSolver` are Andrew Fowlie, Peter Athron, Csaba Balazs, Lachlan Morris, with the bulk of the original code having been developed by Lachlan Morris during his PhD. If you use `TransitionSolver`, please cite
+The authors of `TransitionSolver` are  Peter Athron, Csaba Balazs, Andrew Fowlie, Lachlan Morris, Ruoyu Tang and Cheng Wang, with the bulk of the original code having been developed by Lachlan Morris during his PhD. If you use `TransitionSolver`, please cite
 
 ```bibtex
 @article{Athron:2022mmm,
