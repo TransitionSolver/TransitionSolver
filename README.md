@@ -136,9 +136,16 @@ A single temperature can be evaluated from Python with `analyser.transition_at_t
 
 # Use as a library and scanning
 
+The examples can be run directly from the repository root with the Python
+dependencies and PhaseTracer installed. To use TransitionSolver from the source
+checkout without installing the package, set
+
+```bash
+export PYTHONPATH=src
+```
+
 For a simple positional-argument script using a C++ potential and
-PhaseTracer action, run from the repository root in an environment where
-TransitionSolver is installed:
+PhaseTracer action, run:
 
 ```bash
 python -m examples.command_line_interface \
@@ -193,11 +200,8 @@ The end-to-end equivalence checks for all thirteen points can be run with:
 python -m pytest tests/test_pt_example_benchmarks.py -q
 ```
 
-You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)
-```bash
-pip install git+https://github.com/TransitionSolver/TransitionSolver
-```
-Then see the example `scan.py` for example usage. In that example, we perform a scan in the real scalar singlet (RSS) model.
+You can also use `TransitionSolver` inside a parameter scan. See `examples/scan.py`
+for an example of a scan in the real scalar singlet (RSS) model.
 
 # Defining a model
 
