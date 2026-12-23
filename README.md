@@ -15,11 +15,11 @@ TransitionSolver
 </div>
 <br>
 
-**TransitionSolver** is a Python3 software package for solving properties of cosmological phase transitions and plotting the gravitational wave spectrum for Standard Model extensions with any number of scalar fields.
+**TransitionSolver** is a Python 3 software package for solving properties of cosmological phase transitions and plotting the gravitational wave spectrum for Standard Model extensions with any number of scalar fields.
 
-## Installation 
+## Installation
 
-`TransitionSolver` requires `PhaseTracer` v2.2.2 or newer, which has several dependencies. On Ubuntu/debian-based systems, the dependencies may be installed by
+`TransitionSolver` requires `PhaseTracer` v2.2.2 or newer, which has several dependencies. On Ubuntu/Debian-based systems, the dependencies may be installed by
 ```bash
 sudo apt install git cmake libalglib-dev libnlopt-cxx-dev libeigen3-dev libboost-filesystem-dev libboost-log-dev libgsl-dev
 ```
@@ -40,7 +40,7 @@ export PHASETRACER=/path/to/your/phasetracer
 
 ## Command line interface
 
-TransitonSolver can be ran at the command-line. See:
+TransitonSolver can be run at the command-line. See:
 
 ```bash
 $ ts --help
@@ -135,7 +135,7 @@ A single temperature can be evaluated from Python with `analyser.transition_at_t
 
 ## Use as a library and scanning
 
-You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)
+You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual environment)
 ```bash
 pip install git+https://github.com/TransitionSolver/TransitionSolver
 ```
