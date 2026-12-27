@@ -154,6 +154,10 @@ report = find_phase_history(
 Mismatched context or transition identifiers raise an error. Legacy curves
 without context trigger a warning and use the direct solver.
 
+Hybrid mode supports only symmetry `key=0` because direct checks and fallback
+use the original phase endpoints. If the analysis reaches a transition with
+a nonzero key, it stops and reports the transition ID and key.
+
 The file contains a `transitions` array. Each entry specifies the transition
 `id`, symmetry `key`, `false_phase`, `true_phase`, `T_c`, `T_min`, `T_max`,
 and `coefficients`. Temperatures are in GeV. List the PhaseTracer polynomial

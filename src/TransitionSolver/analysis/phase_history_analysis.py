@@ -229,6 +229,12 @@ class PhaseHistoryAnalyser:
         Tmax = self.max_trans_temperature(path, transition)
 
         if Tmin < Tmax:
+            # Direct validation and fallback use the untransformed phase endpoints.
+            if self.action_fits is not None and transition.key != 0:
+                raise NotImplementedError(
+                    f"Hybrid action evaluation cannot analyse transition {transition.ID} "
+                    f"with symmetry key={transition.key:g}. Only key=0 is supported."
+                )
             transition.properties.analysed = True
             ta = TransitionAnalyser(
                 self.potential,

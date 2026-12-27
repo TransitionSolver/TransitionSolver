@@ -417,7 +417,10 @@ class ActionSampler:
                 vacua = self._field_configurations(T)
                 usage["direct_validation"] += 1
                 direct = self.evaluate_action_supplied(T, *vacua)
-            except (RuntimeError, ValueError, ArithmeticError, IntegrationError, DeformationError, PotentialError) as exc:
+            except (
+                RuntimeError, ValueError, ArithmeticError, IntegrationError,
+                DeformationError, PotentialError, action.cppyy.gbl.std.runtime_error,
+            ) as exc:
                 logger.warning("Action fit validation failed at T=%g: %s", T, exc)
                 return False
             if direct is None or not np.isfinite(direct) or direct <= 0:

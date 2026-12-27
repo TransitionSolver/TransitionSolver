@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from TransitionSolver import PhaseTracerActionFit, action_fit_context, find_phase_history, load_action_fits
+from TransitionSolver import PhaseTracerActionFit, action, action_fit_context, find_phase_history, load_action_fits
 from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
 from TransitionSolver.analysis.phase_structure import Phase, PhaseStructure, Transition, TransitionProperties
 from TransitionSolver.analysis.transition_analysis import ActionSampler, TransitionAnalyser
@@ -81,6 +81,31 @@ def test_unverified_curve_falls_back():
     with pytest.warns(RuntimeWarning, match="no fit context"):
         analyser = PhaseHistoryAnalyser(None, single_transition(), action_fits={0: fit()})
     assert analyser.action_fits == {}
+
+
+@pytest.mark.parametrize("with_partner_fit", [False, True])
+def test_hybrid_rejects_only_active_symmetry_partners(monkeypatch, with_partner_fit):
+    potential = SimpleNamespace(minimum_temperature=0., get_temperature_scale=lambda: 10.)
+    structure = single_transition()
+    structure.transitions.append(Transition(np.array([0, 1, 10., 1, 1, 0])))
+    context = action_fit_context(potential, [1.], {})
+    curves = {0: fit(context=context)}
+    if with_partner_fit:
+        curves[1] = fit(id=1, key=1, context=context)
+    analysed = []
+
+    def analyse(self):
+        analysed.append(self.action_fit)
+        self.properties.T = []
+
+    monkeypatch.setattr(TransitionAnalyser, "analyse", analyse)
+    with pytest.raises(NotImplementedError, match=r"transition 1 .*key=1"):
+        find_phase_history(potential, structure, action_fits=curves, parameter_point=[1.], pt_settings={})
+    assert analysed == [curves[0]]
+
+    analysed.clear()
+    find_phase_history(potential, structure)
+    assert analysed == [None, None]
 
 
 @pytest.mark.parametrize("hybrid_first", [True, False])
@@ -179,3 +204,31 @@ def test_failed_validation_disables_whole_curve(monkeypatch, bad_value):
     assert usage["fitted"] == 0
     assert usage["direct_validation"] == usage["direct_rejected_fit"] == 2
     assert len(calls) == 4
+
+
+def test_cpp_error_during_validation_rejects_fit_only(monkeypatch, caplog):
+    curve = fit()
+    sampler = make_sampler(curve)
+    usage = sampler.transitionAnalyser.properties.action_fit_usage
+    cpp_error = action.cppyy.gbl.std.runtime_error
+    calls = []
+
+    def direct(T, *_):
+        calls.append(T)
+        if len(calls) == 1:
+            return curve.evaluate(T)
+        if len(calls) == 2:
+            raise cpp_error("failed probe")
+        if T == 6.:
+            raise cpp_error("failed request")
+        return 42.
+
+    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    assert sampler.evaluate_action(4.) == 42.
+    assert f"validation failed at T={calls[1]:g}" in caplog.text
+    assert "failed probe" in caplog.text
+    with pytest.raises(cpp_error, match="failed request"):
+        sampler.evaluate_action(6.)
+    assert calls[2:] == [4., 6.]
+    assert usage["fitted"] == 0
+    assert usage["direct_validation"] == usage["direct_rejected_fit"] == 2
