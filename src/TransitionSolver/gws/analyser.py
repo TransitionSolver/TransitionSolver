@@ -17,7 +17,7 @@ from scipy import integrate, optimize
 
 from ..analysis.phase_structure import PhaseStructure
 from ..models.analysable_potential import AnalysablePotential
-from .giese_kappa import kappa_nu_model
+from .giese_kappa import kappaNuMuModel
 from . import hydrodynamics
 from ..phasetracer import read_phase_tracer
 
@@ -237,27 +237,28 @@ class AnalyseIndividualTransition:
 
     @cached_property
     def kappa_sw(self) -> float:
-        """
-        @returns Efficiency of sound waves using the kappa-nu model
-        """
-        # adjust the bubble wall velocity value to avoid numerical instabilities
+        """Return the sound-wave efficiency from the two-sound-speed model."""
+        hydro = self.hydro_transition_temp
+        use_cj = self.transition_report["use_cj_velocity"]
+        if use_cj:
+            # Evaluate the CJ speed at the same temperature as alpha and the sound speeds.
+            bubble_wall_velocity = hydro.cj_velocity
+        else:
+            wall_velocity = self.bubble_wall_velocity
+            bubble_wall_velocity = min(max(wall_velocity, 1e-6), 0.999999)
+            if bubble_wall_velocity != wall_velocity:
+                logger.warning(
+                    "bubble wall velocity adjusted from %s to %s to avoid numerical instability",
+                    wall_velocity,
+                    bubble_wall_velocity,
+                )
 
-        bubble_wall_velocity = self.bubble_wall_velocity
-        bubble_wall_velocity = max(bubble_wall_velocity, 1e-6)
-        bubble_wall_velocity = min(bubble_wall_velocity, 0.999999)
-
-        if bubble_wall_velocity != self.bubble_wall_velocity:
-            logger.warning(
-                "bubble wall velocity adjusted from %s to %s to avoid numerical instability",
-                self.bubble_wall_velocity,
-                bubble_wall_velocity,
-            )
-
-        kappa_sw = kappa_nu_model(
-            self.hydro_transition_temp.soundSpeedSqTrue,
-            self.hydro_transition_temp.alpha,
+        kappa_sw = kappaNuMuModel(
+            hydro.soundSpeedSqTrue,
+            hydro.soundSpeedSqFalse,
+            hydro.alpha,
             bubble_wall_velocity,
-            self.transition_report["use_cj_velocity"],
+            use_cj=use_cj,
         )
 
         if kappa_sw > 1:
