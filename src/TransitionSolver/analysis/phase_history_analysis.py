@@ -13,6 +13,11 @@ from .transition_analysis import TransitionAnalyser
 from .transition_graph import TransitionEdge, Path, PhaseNode
 
 
+def validate_action_options(action_ct, action_fits):
+    if action_ct and action_fits is not None:
+        raise ValueError("action_ct=True and action_fits are mutually exclusive.")
+
+
 class PhaseHistoryAnalyser:
     def __init__(
         self, potential, phase_structure, *, action_fits=None,
@@ -275,6 +280,7 @@ class PhaseHistoryAnalyser:
         return expanded
 
     def analyse(self, bubble_wall_velocity=None, action_ct=False):
+        validate_action_options(action_ct, self.action_fits)
         # Keep the phase arrays and paths. The analysed flag only deduplicates
         # transitions within one history, never across direct and hybrid runs.
         if self.action_fits is not None or any(t.properties.analysed for t in self.phase_structure.transitions):

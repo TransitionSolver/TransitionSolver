@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from click.testing import CliRunner
 
 from TransitionSolver import PhaseTracerActionFit, action, action_fit_context, find_phase_history, load_action_fits
 from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
@@ -57,6 +58,32 @@ def single_transition():
         transitions=[Transition(np.array([0, 1, 10., 0, 0, 0]))],
         paths=[[0]],
     )
+
+
+def test_cli_rejects_conflicting_action_options(tmp_path):
+    from TransitionSolver.cli import cli
+
+    point = tmp_path / "point.txt"
+    fits = tmp_path / "fits.json"
+    point.write_text("unused")
+    fits.write_text("unused")
+    result = CliRunner().invoke(cli, [
+        "--model", "RSS_BP", "--point", str(point), "--action-ct", "--action-fits", str(fits),
+    ])
+    assert result.exit_code == 2
+    assert "--action-ct and --action-fits are mutually exclusive" in result.output
+
+
+@pytest.mark.parametrize("curves", [{}, {0: fit()}])
+def test_api_rejects_conflicting_action_options(curves):
+    with pytest.raises(ValueError, match="action_ct=True and action_fits are mutually exclusive"):
+        find_phase_history(None, single_transition(), action_ct=True, action_fits=curves)
+
+
+def test_analyser_rejects_conflicting_action_options():
+    analyser = PhaseHistoryAnalyser(None, single_transition(), action_fits={})
+    with pytest.raises(ValueError, match="action_ct=True and action_fits are mutually exclusive"):
+        analyser.analyse(action_ct=True)
 
 
 @pytest.mark.parametrize("change", [

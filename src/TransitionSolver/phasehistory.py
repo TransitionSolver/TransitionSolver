@@ -6,7 +6,7 @@ Run PhaseTracer
 import numpy as np
 
 from . import geff
-from .analysis.phase_history_analysis import PhaseHistoryAnalyser
+from .analysis.phase_history_analysis import PhaseHistoryAnalyser, validate_action_options
 from .phasetracer import read_phase_tracer
 
 
@@ -22,12 +22,14 @@ def find_phase_history(
     @param bubble_wall_velocity Bubble wall velocity
     @param action_fits Optional mapping of transition IDs to PhaseTracerActionFit.
         With this mapping, PhaseTracer handles all checks and fallback solves.
+        Supplying a mapping together with action_ct=True raises ValueError.
     @param parameter_point Current parameter vector sent to PhaseTracer.
     @param pt_settings Merged PhaseTracer settings for this run.
     @param potential_settings Additional model-specific settings for fit validation.
 
     @returns Report phase history from PhaseTracer output
     """
+    validate_action_options(action_ct, action_fits)
     if phase_tracer_file is not None:
         phase_structure = read_phase_tracer(phase_tracer_file=phase_tracer_file)
 

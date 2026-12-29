@@ -131,7 +131,11 @@ A single temperature can be evaluated from Python with `analyser.transition_at_t
 
 ## Precomputed PhaseTracer action fits
 
-Pass `--action-fits fits.json` to `ts`. When exporting fits, store the result of
+Pass `--action-fits fits.json` to `ts`. The options `--action-fits` and
+`--action-ct` are mutually exclusive. In Python, combining `action_ct=True`
+with an `action_fits` mapping raises `ValueError`, even for an empty mapping.
+
+When exporting fits, store the result of
 `TransitionSolver.action_fit_context(potential, parameter_point, pt_settings)`
 under the top-level JSON key `context`. Use the parameter vector passed to
 PhaseTracer and the merged settings dictionary (`{}` for no overrides).

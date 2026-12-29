@@ -299,7 +299,7 @@ def analyse_and_save_gws(
 )
 @click.option(
     "--action-fits",
-    help="JSON file of PhaseTracer action fits for this model point",
+    help="JSON file of PhaseTracer action fits for this model point. Cannot be used with --action-ct.",
     type=click.Path(exists=True, dir_okay=False),
 )
 @click.option(
@@ -383,6 +383,9 @@ def cli(
 
     ts --model RSS_BP --point input/RSS/RSS_BP1.txt
     """
+    if action_ct and action_fits is not None:
+        ctx.fail("--action-ct and --action-fits are mutually exclusive.")
+
     logging.basicConfig()
     logging.getLogger().setLevel(LEVELS[level])
 
