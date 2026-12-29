@@ -140,39 +140,48 @@ def test_reusing_phase_structure(monkeypatch, tmp_path, hybrid_first):
         assert ("action_fit_usage" in report) == hybrid
 
 
-def make_sampler(curve):
-    analyser = SimpleNamespace(
-        potential=SimpleNamespace(get_field_scale=lambda: 1.0),
-        fromPhase=SimpleNamespace(find_phase_at_t=lambda *_: np.array([0.0])),
-        toPhase=SimpleNamespace(find_phase_at_t=lambda *_: np.array([1.0])),
-        Tmin=0.0, Tmax=10.0,
-        action_fit=curve,
-        properties=TransitionProperties(action_fit_usage=dict(
-            fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
-            direct_validation=0, direct_rejected_fit=0,
-        )),
+def make_sampler(curve, *, action_ct=False, hybrid=True):
+    potential = SimpleNamespace(
+        minimum_temperature=0., get_field_scale=lambda: 1., get_temperature_scale=lambda: 10.,
     )
-    return ActionSampler(analyser, 80, 200, 3)
+    analyser = TransitionAnalyser(
+        potential, TransitionProperties(T_c=10.),
+        fromPhase=SimpleNamespace(T=[0., 10.], find_phase_at_t=lambda *_: np.array([0.])),
+        toPhase=SimpleNamespace(T=[0., 10.], find_phase_at_t=lambda *_: np.array([1.])),
+        ground_state_energy_density=0., action_ct=action_ct, action_fit=curve, record_action_fit=hybrid,
+    )
+    return ActionSampler(analyser, 80, 200, 3, action_ct=analyser.action_ct)
 
 
+@pytest.mark.parametrize("action_ct", [False, True])
+def test_nonhybrid_uses_configured_solver(monkeypatch, action_ct):
+    sampler = make_sampler(None, action_ct=action_ct, hybrid=False)
+    monkeypatch.setattr(action, "action_ct", lambda *a, **kw: 10.)
+    monkeypatch.setattr(action, "action_pt", lambda *a, **kw: 20.)
+    assert sampler.evaluate_action(5.) == (10. if action_ct else 20.)
+
+
+@pytest.mark.parametrize("action_ct", [False, True])
 @pytest.mark.parametrize(("curve", "T", "source", "expected"), (
     (fit(), 5.0, "fitted", 0.6),
     (fit(), 9.0, "direct_outside_fit", 42.0),
     (None, 5.0, "direct_no_fit", 42.0),
     (fit(coefficients=(-1.0,)), 5.0, "direct_invalid_fit", 42.0),
 ))
-def test_action_sampler_routes_and_counts(curve, T, source, expected, monkeypatch):
-    sampler = make_sampler(curve)
+def test_action_sampler_routes_and_counts(curve, T, source, expected, action_ct, monkeypatch):
+    sampler = make_sampler(curve, action_ct=action_ct)
+    assert sampler.action_ct is action_ct
     usage = sampler.transitionAnalyser.properties.action_fit_usage
     comparisons = []
 
-    def direct(temperature, *_):
+    def direct(potential, temperature, *args, **kwargs):
         comparisons.append(temperature)
         if source == "fitted":
             return curve.evaluate(temperature)
         return 42.0
 
-    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    monkeypatch.setattr(action, "action_pt", direct)
+    monkeypatch.setattr(action, "action_ct", lambda *a, **kw: pytest.fail("Hybrid called CosmoTransitions"))
     assert sampler.evaluate_action(T) == pytest.approx(expected)
     assert usage[source] == 1
     if source == "fitted":
@@ -190,7 +199,7 @@ def test_failed_validation_disables_whole_curve(monkeypatch, bad_value):
     usage = sampler.transitionAnalyser.properties.action_fit_usage
     calls = []
 
-    def direct(T, *_):
+    def direct(potential, T, *args, **kwargs):
         calls.append(T)
         if len(calls) == 1:
             return 140. * T
@@ -198,7 +207,7 @@ def test_failed_validation_disables_whole_curve(monkeypatch, bad_value):
             return None if bad_value is None else bad_value * T
         return 127.33 * T
 
-    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    monkeypatch.setattr(action, "action_pt", direct)
     for T in (4., 5.):
         assert sampler.evaluate_action(T) == pytest.approx(127.33 * T)
     assert usage["fitted"] == 0
@@ -208,12 +217,12 @@ def test_failed_validation_disables_whole_curve(monkeypatch, bad_value):
 
 def test_cpp_error_during_validation_rejects_fit_only(monkeypatch, caplog):
     curve = fit()
-    sampler = make_sampler(curve)
+    sampler = make_sampler(curve, action_ct=True)
     usage = sampler.transitionAnalyser.properties.action_fit_usage
     cpp_error = action.cppyy.gbl.std.runtime_error
     calls = []
 
-    def direct(T, *_):
+    def direct(potential, T, *args, **kwargs):
         calls.append(T)
         if len(calls) == 1:
             return curve.evaluate(T)
@@ -223,7 +232,8 @@ def test_cpp_error_during_validation_rejects_fit_only(monkeypatch, caplog):
             raise cpp_error("failed request")
         return 42.
 
-    monkeypatch.setattr(sampler, "evaluate_action_supplied", direct)
+    monkeypatch.setattr(action, "action_pt", direct)
+    monkeypatch.setattr(action, "action_ct", lambda *a, **kw: pytest.fail("Hybrid called CosmoTransitions"))
     assert sampler.evaluate_action(4.) == 42.
     assert f"validation failed at T={calls[1]:g}" in caplog.text
     assert "failed probe" in caplog.text

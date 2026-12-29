@@ -21,7 +21,7 @@ def find_phase_history(
     @param phase_tracer_file Results file from PT
     @param bubble_wall_velocity Bubble wall velocity
     @param action_fits Optional mapping of transition IDs to PhaseTracerActionFit.
-        Missing or unusable fits fall back to the configured direct action solver.
+        With this mapping, PhaseTracer handles all checks and fallback solves.
     @param parameter_point Current parameter vector sent to PhaseTracer.
     @param pt_settings Merged PhaseTracer settings for this run.
     @param potential_settings Additional model-specific settings for fit validation.

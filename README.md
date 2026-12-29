@@ -172,9 +172,10 @@ A failed check or an absolute difference above 1 in `S3/T` disables the curve
 for this transition. This is a spot check with a numerical tolerance.
 Errors between probes can still affect the nucleation rate.
 
-The configured direct solver handles missing or rejected curves, invalid values
-and temperatures outside the inclusive fit interval. The transition report's
-`action_fit_usage` counts extra solver calls under `direct_validation` and
+Hybrid mode uses PhaseTracer for all validation checks and direct solves,
+including missing or rejected curves, invalid values and temperatures outside
+the inclusive fit interval. The transition report's `action_fit_usage` counts
+extra solver calls under `direct_validation` and
 in-range calls after rejection under `direct_rejected_fit`. Sum all `direct_`
 counts to include the validation cost.
 

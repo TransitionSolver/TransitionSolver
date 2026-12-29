@@ -9,9 +9,6 @@ import logging
 from typing import Union
 
 import numpy as np
-from cosmoTransitions.helper_functions import IntegrationError
-from cosmoTransitions.pathDeformation import DeformationError
-from cosmoTransitions.tunneling1D import PotentialError
 from scipy.interpolate import BarycentricInterpolator
 
 from .integration import LinearHelper, CubedHelper
@@ -416,11 +413,8 @@ class ActionSampler:
             try:
                 vacua = self._field_configurations(T)
                 usage["direct_validation"] += 1
-                direct = self.evaluate_action_supplied(T, *vacua)
-            except (
-                RuntimeError, ValueError, ArithmeticError, IntegrationError,
-                DeformationError, PotentialError, action.cppyy.gbl.std.runtime_error,
-            ) as exc:
+                direct = action.action_pt(self.potential, T, *vacua, **self.pd_settings)
+            except (RuntimeError, ValueError, ArithmeticError, action.cppyy.gbl.std.runtime_error) as exc:
                 logger.warning("Action fit validation failed at T=%g: %s", T, exc)
                 return False
             if direct is None or not np.isfinite(direct) or direct <= 0:
@@ -434,8 +428,7 @@ class ActionSampler:
         usage = self.transitionAnalyser.properties.action_fit_usage
         fit = self.transitionAnalyser.action_fit
         if fit is None:
-            if usage is not None:
-                usage["direct_no_fit"] += 1
+            usage["direct_no_fit"] += 1
             return None
         if not fit.contains(T):
             usage["direct_outside_fit"] += 1
@@ -454,11 +447,14 @@ class ActionSampler:
 
     def evaluate_action(self, T) -> float:
         """Return S3 for the requested temperature."""
-        from_field_config, to_field_config = self._field_configurations(T)
+        vacua = self._field_configurations(T)
+        if not self.transitionAnalyser.hybrid:
+            return self.evaluate_action_supplied(T, *vacua)
+
         fitted = self._fitted_action(T)
         if fitted is not None:
             return fitted
-        return self.evaluate_action_supplied(T, from_field_config, to_field_config)
+        return action.action_pt(self.potential, T, *vacua, **self.pd_settings)
 
     def evaluate_action_supplied(self, T, false_vacuum, true_vacuum) -> float:
         """
@@ -576,7 +572,8 @@ class TransitionAnalyser:
         self.default_bubble_wall_velocity = bubble_wall_velocity
         self.action_ct = action_ct
         self.action_fit = action_fit
-        if record_action_fit or action_fit is not None:
+        self.hybrid = record_action_fit or action_fit is not None
+        if self.hybrid:
             self.properties.action_fit_usage = dict(
                 fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
                 direct_validation=0, direct_rejected_fit=0,
