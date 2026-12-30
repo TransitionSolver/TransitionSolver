@@ -40,7 +40,7 @@ export PHASETRACER=/path/to/your/phasetracer
 
 ## Command line interface
 
-TransitonSolver can be run at the command-line. See:
+TransitionSolver can be run at the command-line. See:
 
 ```bash
 $ ts --help
