@@ -147,7 +147,7 @@ Then see the example `scan.py` for example usage. In that example, we perform a 
 
 ## Credit and citations
 
-The authors of `TransitionSolver` are  Peter Athron, Csaba Balazs, Andrew Fowlie, Lachlan Morris, Ruoyu Tang and Cheng Wang, with the bulk of the original code having been developed by Lachlan Morris during his PhD. If you use `TransitionSolver`, please cite
+The authors of `TransitionSolver` are  Peter Athron, Csaba Balazs, Andrew Fowlie, Lachlan Morris, Ruoyu Tang, Cheng Wang and Yang Zhang, with the bulk of the original code having been developed by Lachlan Morris during his PhD. If you use `TransitionSolver`, please cite
 
 ```bibtex
 @article{Athron:2022mmm,
