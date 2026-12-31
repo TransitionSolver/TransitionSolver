@@ -1,5 +1,5 @@
 """
-Test model, including access to CosmoTransitions methods
+Test model
 ========================================================
 """
 
@@ -7,13 +7,6 @@ import numpy as np
 import pytest
 
 from TransitionSolver import benchmarks
-
-
-@pytest.mark.skip(reason="result appears to be platform dependent")
-def test_cosmo():
-    model = benchmarks.RSS_BP2
-    model.getPhases()
-    model.findAllTransitions()
 
 
 POTENTIALS = [

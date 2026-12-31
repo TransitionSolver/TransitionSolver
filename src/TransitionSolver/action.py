@@ -9,7 +9,6 @@ import warnings
 from contextlib import redirect_stdout
 
 import numpy as np
-from cosmoTransitions import pathDeformation
 
 from . import eigen
 from .cppyy_compat import import_cppyy
@@ -30,6 +29,15 @@ def action_ct(potential, T, false_vacuum, true_vacuum, verbose=False, **kwargs):
     """
     @returns Action from CosmoTransitions's path deformation algorithm
     """
+    try:
+        from cosmoTransitions import pathDeformation
+    except ModuleNotFoundError as exc:
+        if exc.name != "cosmoTransitions":
+            raise
+        raise ImportError(
+            "CT action requires CosmoTransitions. Install it with pip install cosmoTransitions."
+        ) from exc
+
     true_flat = np.asarray(true_vacuum, dtype=float).reshape(-1)
     false_flat = np.asarray(false_vacuum, dtype=float).reshape(-1)
     path_points = np.vstack([true_flat, false_flat])

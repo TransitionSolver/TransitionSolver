@@ -8,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 from numpy import pi
-from cosmoTransitions.generic_potential import generic_potential
 
 from . import eigen
 from .cppyy_compat import import_cppyy
@@ -56,39 +55,6 @@ class MixinPotential:
         return self.get_minimum_temperature()
 
 
-class MixinCosmoTransitions(generic_potential):
-    """
-    Implement minimum functionality to work
-    with CosmoTransitions
-
-    See https://clwainwright.net/CosmoTransitions/generic_potential.html
-    """
-
-    x_eps = 0.001
-    T_eps = 0.001
-    deriv_order = 4
-    renormScaleSq = 1000.0**2
-    Tmax = 1e3
-    num_boson_dof = num_fermion_dof = None
-    phases = transitions = None
-    TcTrans = None
-    TnTrans = None
-
-    def Vtot(self, phi, T, *args, **kwargs):  # pylint: disable=W0613
-        T = np.array(T).item()
-        return self(phi, T)
-
-    def V1T_from_X(self, phi, T, *args, **kwargs):  # pylint: disable=W0613
-        T = np.array(T).item()
-        if phi.ndim > 1:
-            return np.array([self.V1T_from_X(p, T) for p in phi])
-        return self.V1T(eigen.vector(phi), T)
-
-    @property
-    def Ndim(self):
-        return self.get_n_scalars()
-
-
 def load_potential(
     model_header, model=None, model_lib=None, model_namespace=DEFAULT_NAMESPACE
 ):
@@ -125,7 +91,7 @@ def load_potential(
 
     Potential = getattr(joined, model)
 
-    class ExtendedPotential(MixinPotential, Potential, MixinCosmoTransitions):
+    class ExtendedPotential(MixinPotential, Potential):
         """
         Mix together C++ class with Python functionality
         """

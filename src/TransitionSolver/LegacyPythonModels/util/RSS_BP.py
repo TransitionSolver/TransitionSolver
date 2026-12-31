@@ -1,5 +1,5 @@
 import numpy as np
-from models.real_scalar_singlet_model_boltz import RealScalarSingletModel_Boltz
+from TransitionSolver.LegacyPythonModels.real_scalar_singlet_model_boltz import RealScalarSingletModel_Boltz
 import sys
 
 number = 5

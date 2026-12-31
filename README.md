@@ -34,6 +34,11 @@ This installs `PhaseTracer` in `$HOME/.TransitionSolver`. To use an alternative 
 export PHASETRACER=/path/to/your/phasetracer
 ```
 
+CosmoTransitions is optional. To use CT action or the legacy Python potentials,
+install `cosmoTransitions` in the same environment, or install TransitionSolver
+with the `ct` extra (`pip install '.[ct]'` from a repository checkout).
+For a pipx installation, use `pipx inject TransitionSolver cosmoTransitions`.
+
 # Command line interface
 
 TransitonSolver can be ran at the command-line. See:
@@ -131,15 +136,100 @@ A single temperature can be evaluated from Python with `analyser.transition_at_t
 
 # Use as a library and scanning
 
-You can use `TransitionSolver` inside a parameter scan. To do so, you need to install `TransitionSolver` as a library (perhaps inside a virtual envrionment)
+The examples can be run directly from the repository root with the Python
+dependencies and PhaseTracer installed. To use TransitionSolver from the source
+checkout without installing the package, set
+
 ```bash
-pip install git+https://github.com/TransitionSolver/TransitionSolver
+export PYTHONPATH=src
 ```
-Then see the example `scan.py` for example usage. In that example, we perform a scan in the real scalar singlet (RSS) model.
+
+For a simple positional-argument script using a C++ potential and
+PhaseTracer action, run:
+
+```bash
+python -m examples.command_line_interface \
+  RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 0.9
+```
+
+Omit `--vw` to use the CJ velocity, or supply `0 < vw <= 1` to fix it.
+Add `--action-ct` to use CosmoTransitions action with the same C++ potential.
+The GW argument is `0` to skip GWs, `1` for completed transitions on valid paths
+with shrinking false-vacuum volume at percolation, `2` for all completed transitions
+on valid paths, or `3` to report every percolating transition separately.
+The default sources are sound waves and turbulence. Pass `--gw-sources collisions`
+to calculate the collision contribution instead. Supply the case-sensitive C++ model
+name. The script loads the matching `<model>.hpp` header. It saves `parameter_point.txt`,
+`phase_structure.dat`, `phase_history.json`, and
+`gw.json` when relevant, plus the resolved `pt_settings.json` and
+`run_settings.json`. PhaseTracer settings follow the same precedence as `ts`:
+model defaults, `<point>.pt.json`, then repeated `--pt-settings` files.
+
+Other ready-to-use models include:
+
+```bash
+python -m examples.command_line_interface \
+  ToyModel 1 output/Toy/Toy_BP1_PT input/Toy/Toy_BP1.txt
+python -m examples.command_line_interface \
+  BminusL 1 output/BminusL/BmLTestPoint2_PT input/BminusL/BmLTestPoint2.txt
+```
+
+RSS_BP takes twelve parameters; ToyModel accepts two or four; BminusL takes
+six model parameters. Parameter counts are checked by the C++ constructors.
+ToyModel uses an upper tracing temperature of 140, as in its old runner.
+For Toy BP1, the CJ calculation encounters invalid sound speeds and falls back
+to `vw=1`; its GW report has zero kinetic energy fraction.
+The first `BmLTestPoint.txt` currently produces NaN PT actions and fails during
+history analysis; the example above uses the working second point.
+
+To match the RSS PT-action benchmark tests exactly, use fixed `--vw 1`:
+
+```bash
+python -m examples.command_line_interface \
+  RSS_BP 1 output/RSS/RSS_BP3_PT input/RSS/RSS_BP3.txt --vw 1
+```
+
+The input files already contain the exact benchmark parameter vectors. BP9–BP13
+use the existing `RSS_new_BP1.txt`–`RSS_new_BP5.txt` files. The benchmark-matching
+run uses `RSS_BP.hpp`, the default `PT_settings_RSS_BP.json`, and PT action.
+GW fixtures named `rss_bp*_gw.json` use the older CT-action phase histories;
+GW comparisons for PT action must use a PT-action history on both sides.
+The end-to-end equivalence checks for all thirteen points can be run with:
+
+```bash
+python -m pytest tests/test_pt_example_benchmarks.py -q
+```
+
+You can also use `TransitionSolver` inside a parameter scan. See `examples/scan.py`
+for an example of a scan in the real scalar singlet (RSS) model.
 
 # Defining a model
 
 `TransitionSolver` uses models written in C++ in `PhaseTracer`. A new model should implement either a `Potential` or `OneLoopPotential` base class.
+
+# Legacy Python potentials
+
+The legacy models are in `src/TransitionSolver/LegacyPythonModels/`.
+
+The Python-potential example requires CosmoTransitions (see Installation) and
+uses CT action with the legacy PhaseTracer runners. Set the absolute path to
+your PhaseTracer installation, including the trailing slash, in
+`config/config_user.json`, for example
+
+```json
+{"PhaseTracer_directory": "/path/to/PhaseTracer/"}
+```
+
+Run from the repository root:
+
+```bash
+python -m examples.command_line_interface_PythonPotential \
+  rss 1 output/RSS/RSS_BP3_CT input/RSS/RSS_BP3.txt --vw 1
+```
+
+This script uses the legacy model labels (`rss`, `rss_ht`, `toy`, `smpluscubic`,
+`bminusl`). For example, `rss` corresponds to the benchmark C++ model `RSS_BP`.
+The GW modes, `--vw` and `--gw-sources` are the same as in the C++-potential example.
 
 # Credit and citations
 
