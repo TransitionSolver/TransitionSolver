@@ -20,9 +20,6 @@ from ..gws.hydrodynamics import HydroVars, hubble_squared_from_energy_density
 
 logger = logging.getLogger(__name__)
 
-# Absolute error in the exponent of the thermal nucleation rate.
-MAX_FIT_EXPONENT_ERROR = 1.0
-
 
 class ActionSample:
     """
@@ -86,7 +83,6 @@ class ActionSampler:
         self.Tmin = transitionAnalyser.Tmin
         self.Tmax = transitionAnalyser.Tmax
         self.action_ct = action_ct
-        self.fit_accepted = None
         self.force_on_axis = force_on_axis
         self.pd_settings = PD_DEFAULT_SETTINGS | kwargs
 
@@ -402,59 +398,13 @@ class ActionSampler:
 
         return from_field_config, to_field_config
 
-    def _validate_fit(self, fit, usage):
-        # Check before accepting any fitted sample so a rejection cannot leave
-        # a partly fitted nucleation history in the integration.
-        target = 0.5 * (self.minSonTThreshold + self.maxSonTThreshold)
-        points = fit.validation_points(self.Tmin, self.Tmax, target)
-        if not points:
-            return False
-        for T, fitted in points:
-            try:
-                vacua = self._field_configurations(T)
-                usage["direct_validation"] += 1
-                direct = action.action_pt(self.potential, T, *vacua, **self.pd_settings)
-            except (RuntimeError, ValueError, ArithmeticError, action.cppyy.gbl.std.runtime_error) as exc:
-                logger.warning("Action fit validation failed at T=%g: %s", T, exc)
-                return False
-            if direct is None or not np.isfinite(direct) or direct <= 0:
-                return False
-            if abs(fitted - direct) / T > MAX_FIT_EXPONENT_ERROR:
-                logger.warning("Rejecting action fit at T=%g: fitted S3/T=%g, direct=%g", T, fitted / T, direct / T)
-                return False
-        return True
-
-    def _fitted_action(self, T):
-        usage = self.transitionAnalyser.properties.action_fit_usage
-        fit = self.transitionAnalyser.action_fit
-        if fit is None:
-            usage["direct_no_fit"] += 1
-            return None
-        if not fit.contains(T):
-            usage["direct_outside_fit"] += 1
-            return None
-        value = fit.evaluate(T)
-        if value is None:
-            usage["direct_invalid_fit"] += 1
-            return None
-        if self.fit_accepted is None:
-            self.fit_accepted = self._validate_fit(fit, usage)
-        if not self.fit_accepted:
-            usage["direct_rejected_fit"] += 1
-            return None
-        usage["fitted"] += 1
-        return value
-
     def evaluate_action(self, T) -> float:
         """Return S3 for the requested temperature."""
         vacua = self._field_configurations(T)
-        if not self.transitionAnalyser.hybrid:
-            return self.evaluate_action_supplied(T, *vacua)
-
-        fitted = self._fitted_action(T)
-        if fitted is not None:
-            return fitted
-        return action.action_pt(self.potential, T, *vacua, **self.pd_settings)
+        evaluator = self.transitionAnalyser.action_evaluator
+        if evaluator is not None:
+            return evaluator.evaluate(self, T, vacua)
+        return self.evaluate_action_supplied(T, *vacua)
 
     def evaluate_action_supplied(self, T, false_vacuum, true_vacuum) -> float:
         """
@@ -553,8 +503,7 @@ class TransitionAnalyser:
         allow_errors_tn=True,
         perc_threshold_pf=0.71,
         completion_threshold=1e-2,
-        action_fit=None,
-        record_action_fit=False,
+        action_evaluator=None,
     ):
         """
         Optimisation: check whether completion can occur before reaching T=0. If it cannot, stop the transition analysis.
@@ -571,13 +520,7 @@ class TransitionAnalyser:
         self.Tmax = Tmax
         self.default_bubble_wall_velocity = bubble_wall_velocity
         self.action_ct = action_ct
-        self.action_fit = action_fit
-        self.hybrid = record_action_fit or action_fit is not None
-        if self.hybrid:
-            self.properties.action_fit_usage = dict(
-                fitted=0, direct_no_fit=0, direct_outside_fit=0, direct_invalid_fit=0,
-                direct_validation=0, direct_rejected_fit=0,
-            )
+        self.action_evaluator = action_evaluator
         self.check_possible_completion = check_possible_completion
         self.analyse_past_completion = analyse_past_completion
         self.allow_errors_tn = allow_errors_tn

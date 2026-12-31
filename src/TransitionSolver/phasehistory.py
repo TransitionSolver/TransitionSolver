@@ -6,7 +6,8 @@ Run PhaseTracer
 import numpy as np
 
 from . import geff
-from .analysis.phase_history_analysis import PhaseHistoryAnalyser, validate_action_options
+from .action_fit import validate_action_options
+from .analysis.phase_history_analysis import PhaseHistoryAnalyser
 from .phasetracer import read_phase_tracer
 
 

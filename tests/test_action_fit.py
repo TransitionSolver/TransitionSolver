@@ -6,6 +6,7 @@ import pytest
 from click.testing import CliRunner
 
 from TransitionSolver import PhaseTracerActionFit, action, action_fit_context, find_phase_history, load_action_fits
+from TransitionSolver.action_fit import HybridAction
 from TransitionSolver.analysis.phase_history_analysis import PhaseHistoryAnalyser
 from TransitionSolver.analysis.phase_structure import Phase, PhaseStructure, Transition, TransitionProperties
 from TransitionSolver.analysis.transition_analysis import ActionSampler, TransitionAnalyser
@@ -122,13 +123,14 @@ def test_hybrid_rejects_only_active_symmetry_partners(monkeypatch, with_partner_
     analysed = []
 
     def analyse(self):
-        analysed.append(self.action_fit)
+        analysed.append(self.action_evaluator)
         self.properties.T = []
 
     monkeypatch.setattr(TransitionAnalyser, "analyse", analyse)
     with pytest.raises(NotImplementedError, match=r"transition 1 .*key=1"):
         find_phase_history(potential, structure, action_fits=curves, parameter_point=[1.], pt_settings={})
-    assert analysed == [curves[0]]
+    assert len(analysed) == 1
+    assert analysed[0].fit == curves[0]
 
     analysed.clear()
     find_phase_history(potential, structure)
@@ -147,9 +149,9 @@ def test_reusing_phase_structure(monkeypatch, tmp_path, hybrid_first):
 
     def analyse(self):
         assert self.properties.T_p is None
-        calls.append(self.action_fit is not None)
+        calls.append(self.action_evaluator)
         self.properties.T = [5.]
-        self.properties.T_p = 5. if self.action_fit else 4.
+        self.properties.T_p = 5. if self.action_evaluator is not None else 4.
         self.properties.T_f = 3.
 
     monkeypatch.setattr(TransitionAnalyser, "analyse", analyse)
@@ -161,21 +163,51 @@ def test_reusing_phase_structure(monkeypatch, tmp_path, hybrid_first):
         )["transitions"]["0"]
         for hybrid in modes
     ]
-    assert calls == modes
+    # As on main, the second direct run reuses the first direct result.
+    assert [e is not None for e in calls] == modes[:-1]
+    first, second = [e for e in calls if e is not None]
+    assert first is not second
+    assert first.usage is not second.usage
+    assert structure.transitions[0].properties.T_p == 4.
     for hybrid, report in zip(modes, reports):
         assert report["T_p"] == (5. if hybrid else 4.)
         assert ("action_fit_usage" in report) == hybrid
+
+
+def test_empty_fit_mapping_keeps_hybrid_state_local(monkeypatch):
+    potential = SimpleNamespace(minimum_temperature=0., get_temperature_scale=lambda: 10.)
+    structure = single_transition()
+    analyser = PhaseHistoryAnalyser(potential, structure, action_fits={})
+
+    def analyse(self):
+        assert self.action_evaluator.fit is None
+        sampler = ActionSampler(self, 80, 200, 3)
+        assert sampler.evaluate_action(5.) == 42.
+        self.properties.T = [5.]
+
+    monkeypatch.setattr(TransitionAnalyser, "analyse", analyse)
+    monkeypatch.setattr(ActionSampler, "_field_configurations", lambda self, T: ([0.], [1.]))
+    monkeypatch.setattr(action, "action_pt", lambda *args, **kwargs: 42.)
+    for _ in range(2):
+        analyser.analyse()
+        report = analyser.report()["transitions"]["0"]
+        assert report["action_fit_usage"]["direct_no_fit"] == 1
+        assert not structure.transitions[0].properties.analysed
+        assert "action_fit_usage" not in structure.transitions[0].properties
 
 
 def make_sampler(curve, *, action_ct=False, hybrid=True):
     potential = SimpleNamespace(
         minimum_temperature=0., get_field_scale=lambda: 1., get_temperature_scale=lambda: 10.,
     )
+    transition = single_transition().transitions[0]
+    fits = {0: curve} if curve is not None else {}
+    evaluator = HybridAction.for_transition(transition, fits) if hybrid else None
     analyser = TransitionAnalyser(
-        potential, TransitionProperties(T_c=10.),
+        potential, transition.properties,
         fromPhase=SimpleNamespace(T=[0., 10.], find_phase_at_t=lambda *_: np.array([0.])),
         toPhase=SimpleNamespace(T=[0., 10.], find_phase_at_t=lambda *_: np.array([1.])),
-        ground_state_energy_density=0., action_ct=action_ct, action_fit=curve, record_action_fit=hybrid,
+        ground_state_energy_density=0., action_ct=action_ct, action_evaluator=evaluator,
     )
     return ActionSampler(analyser, 80, 200, 3, action_ct=analyser.action_ct)
 

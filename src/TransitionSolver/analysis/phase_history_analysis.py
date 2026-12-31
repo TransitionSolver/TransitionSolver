@@ -4,18 +4,10 @@ Analyse phase history
 """
 
 import math
-import warnings
-from copy import copy
 
-from ..action_fit import action_fit_context
-from .phase_structure import TransitionProperties
+from ..action_fit import HybridAction, prepare_action_fits, prepare_hybrid_structure, validate_action_options
 from .transition_analysis import TransitionAnalyser
 from .transition_graph import TransitionEdge, Path, PhaseNode
-
-
-def validate_action_options(action_ct, action_fits):
-    if action_ct and action_fits is not None:
-        raise ValueError("action_ct=True and action_fits are mutually exclusive.")
 
 
 class PhaseHistoryAnalyser:
@@ -25,27 +17,10 @@ class PhaseHistoryAnalyser:
     ):
         self.potential = potential
         self.phase_structure = phase_structure
-        self.action_fits = None if action_fits is None else {}
         self.paths = []
-        if action_fits:
-            transitions = {t.ID: t for t in phase_structure.transitions}
-            context = None
-            for transition_id, fit in action_fits.items():
-                if transition_id not in transitions or not fit.matches(transitions[transition_id]):
-                    raise ValueError(f"Action fit does not match phase structure for transition {transition_id}")
-                if fit.context is None:
-                    warnings.warn(
-                        f"Transition {transition_id} has no fit context. Using the direct solver.",
-                        RuntimeWarning, stacklevel=2,
-                    )
-                    continue
-                if context is None:
-                    context = action_fit_context(
-                        potential, parameter_point, pt_settings, potential_settings=potential_settings,
-                    )
-                if fit.context != context:
-                    raise ValueError(f"Action fit context does not match the current run for transition {transition_id}")
-                self.action_fits[transition_id] = fit
+        self.action_fits = prepare_action_fits(
+            action_fits, potential, phase_structure, parameter_point, pt_settings, potential_settings,
+        )
 
     def report(self):
         """
@@ -234,12 +209,8 @@ class PhaseHistoryAnalyser:
         Tmax = self.max_trans_temperature(path, transition)
 
         if Tmin < Tmax:
-            # Direct validation and fallback use the untransformed phase endpoints.
-            if self.action_fits is not None and transition.key != 0:
-                raise NotImplementedError(
-                    f"Hybrid action evaluation cannot analyse transition {transition.ID} "
-                    f"with symmetry key={transition.key:g}. Only key=0 is supported."
-                )
+            if self.action_fits is not None:
+                kwargs["action_evaluator"] = HybridAction.for_transition(transition, self.action_fits)
             transition.properties.analysed = True
             ta = TransitionAnalyser(
                 self.potential,
@@ -249,8 +220,6 @@ class PhaseHistoryAnalyser:
                 self.phase_structure.ground_state_energy_density,
                 Tmin=Tmin,
                 Tmax=Tmax,
-                action_fit=None if self.action_fits is None else self.action_fits.get(transition.ID),
-                record_action_fit=self.action_fits is not None,
                 **kwargs,
             )
             ta.analyse()
@@ -281,16 +250,8 @@ class PhaseHistoryAnalyser:
 
     def analyse(self, bubble_wall_velocity=None, action_ct=False):
         validate_action_options(action_ct, self.action_fits)
-        # Keep the phase arrays and paths. The analysed flag only deduplicates
-        # transitions within one history, never across direct and hybrid runs.
-        if self.action_fits is not None or any(t.properties.analysed for t in self.phase_structure.transitions):
-            self.phase_structure = copy(self.phase_structure)
-            self.phase_structure.transitions = [copy(t) for t in self.phase_structure.transitions]
-            for transition in self.phase_structure.transitions:
-                properties = transition.properties
-                transition.properties = TransitionProperties(
-                    analysed=False, T_c=properties.T_c, subcritical=properties.subcritical,
-                )
+        if self.action_fits is not None:
+            self.phase_structure = prepare_hybrid_structure(self.phase_structure)
 
         # if there are no paths in phase_structure, set paths empty and return
         if not self.phase_structure.paths:
