@@ -6,6 +6,7 @@ Hydrodynamic quantities for phase transitions and gravitational waves
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+import math
 import warnings
 
 from numpy import pi
@@ -163,6 +164,11 @@ def guess_delta_t(from_phase: Phase, to_phase: Phase, potential, T: float) -> fl
 def _make_hydro_vars(phase, potential, T, delta_t, ground_state_energy=0.):
 
     def free_energy(x: float) -> float:
+        # A finite-difference sample can round just outside the phase range.
+        if x != T and (x < phase.T[0] or x > phase.T[-1]):
+            endpoint = phase.T[0] if x < phase.T[0] else phase.T[-1]
+            if abs(x - endpoint) <= 10 * max(math.ulp(T), math.ulp(endpoint)):
+                x = endpoint
         phi = phase.find_phase_at_t(x, potential)
         return potential.free_energy_density(phi, x) - ground_state_energy
 
