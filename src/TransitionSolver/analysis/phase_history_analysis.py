@@ -4,15 +4,23 @@ Analyse phase history
 """
 
 import math
+
+from ..action_fit import HybridAction, prepare_action_fits, prepare_hybrid_structure, validate_action_options
 from .transition_analysis import TransitionAnalyser
 from .transition_graph import TransitionEdge, Path, PhaseNode
 
 
 class PhaseHistoryAnalyser:
-    def __init__(self, potential, phase_structure):
+    def __init__(
+        self, potential, phase_structure, *, action_fits=None,
+        parameter_point=None, pt_settings=None, potential_settings=None,
+    ):
         self.potential = potential
         self.phase_structure = phase_structure
         self.paths = []
+        self.action_fits = prepare_action_fits(
+            action_fits, potential, phase_structure, parameter_point, pt_settings, potential_settings,
+        )
 
     def report(self):
         """
@@ -196,6 +204,8 @@ class PhaseHistoryAnalyser:
         Tmax = self.max_trans_temperature(path, transition)
 
         if Tmin < Tmax:
+            if self.action_fits is not None:
+                kwargs["action_evaluator"] = HybridAction.for_transition(transition, self.action_fits)
             transition.properties.analysed = True
             ta = TransitionAnalyser(
                 self.potential,
@@ -234,6 +244,10 @@ class PhaseHistoryAnalyser:
         return expanded
 
     def analyse(self, bubble_wall_velocity=None, action_ct=False):
+        validate_action_options(action_ct, self.action_fits)
+        if self.action_fits is not None:
+            self.phase_structure = prepare_hybrid_structure(self.phase_structure)
+
         # if there are no paths in phase_structure, set paths empty and return
         if not self.phase_structure.paths:
             self.paths = []

@@ -378,10 +378,7 @@ class ActionSampler:
         idx = np.searchsorted([d.T for d in self.lower_s_on_t_data], data.T)
         self.lower_s_on_t_data.insert(idx, data)
 
-    def evaluate_action(self, T) -> float:
-        """
-        @returns Action at specific temperature
-        """
+    def _field_configurations(self, T):
         from_field_config = self.fromPhase.find_phase_at_t(T, self.potential)
         to_field_config = self.toPhase.find_phase_at_t(T, self.potential)
         field_separation_scale = 0.001 * self.potential.get_field_scale()
@@ -399,7 +396,15 @@ class ActionSampler:
                 if abs(to_field_config[i]) < field_separation_scale:
                     to_field_config[i] = 0.0
 
-        return self.evaluate_action_supplied(T, from_field_config, to_field_config)
+        return from_field_config, to_field_config
+
+    def evaluate_action(self, T) -> float:
+        """Return S3 for the requested temperature."""
+        vacua = self._field_configurations(T)
+        evaluator = self.transitionAnalyser.action_evaluator
+        if evaluator is not None:
+            return evaluator.evaluate(self, T, vacua)
+        return self.evaluate_action_supplied(T, *vacua)
 
     def evaluate_action_supplied(self, T, false_vacuum, true_vacuum) -> float:
         """
@@ -498,6 +503,7 @@ class TransitionAnalyser:
         allow_errors_tn=True,
         perc_threshold_pf=0.71,
         completion_threshold=1e-2,
+        action_evaluator=None,
     ):
         """
         Optimisation: check whether completion can occur before reaching T=0. If it cannot, stop the transition analysis.
@@ -514,6 +520,7 @@ class TransitionAnalyser:
         self.Tmax = Tmax
         self.default_bubble_wall_velocity = bubble_wall_velocity
         self.action_ct = action_ct
+        self.action_evaluator = action_evaluator
         self.check_possible_completion = check_possible_completion
         self.analyse_past_completion = analyse_past_completion
         self.allow_errors_tn = allow_errors_tn
