@@ -15,5 +15,5 @@ from .detectors.lisa import (
 from .detectors.pta import nanograv_15, ppta_dr3, epta_dr2_full
 from .detectors.detector import Detector
 from .analyser import GWAnalyser
-from .hydrodynamics import HydroVars
+from .hydrodynamics import HydroVars, InvalidThermodynamicsError
 from . import hydrodynamics

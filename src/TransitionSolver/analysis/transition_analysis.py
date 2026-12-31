@@ -776,7 +776,7 @@ class TransitionAnalyser:
             bubble_wall_velocity = hydrovars.cj_velocity
             if np.isnan(bubble_wall_velocity) or bubble_wall_velocity > 1.0:
                 logger.warning(
-                    "bubble_wall_velocity = {}. Adjusting to 1", bubble_wall_velocity
+                    "bubble_wall_velocity = %s. Adjusting to 1", bubble_wall_velocity
                 )
                 return 1.0
             return bubble_wall_velocity
