@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from typing import Union
-
+import math
 import numpy as np
 from scipy.interpolate import BarycentricInterpolator
 
@@ -425,7 +425,7 @@ class CurveData:
         self.desired_data = sample.copy()
 
     def set_below_data(self, sample):
-        self.below_data = sample.copy()
+        self.below_data = sample.copy() if sample is not None and sample.is_valid else None
 
     def append_lower_action(self, samples):
         self.lower_action += [s.copy() for s in samples]
@@ -1143,9 +1143,13 @@ class TransitionAnalyser:
             targetSonT = data.SonT * self.action_sampler.stepSizeMax
 
             # Check if the bisection window can inform which temperature we should sample to reach the target S/T.
-            if abs(bisectMinData.SonT - targetSonT) < 0.3 * (
-                self.action_sampler.maxSonTThreshold
-                - self.action_sampler.minSonTThreshold
+            if (
+                bisectMinData is not None
+                and bisectMinData.SonT != data.SonT
+                and abs(bisectMinData.SonT - targetSonT) < 0.3 * (
+                    self.action_sampler.maxSonTThreshold
+                    - self.action_sampler.minSonTThreshold
+                )
             ):
                 interpFactor = (targetSonT - bisectMinData.SonT) / (
                     data.SonT - bisectMinData.SonT
@@ -1364,6 +1368,7 @@ class TransitionAnalyser:
         Tstep = 0.01 * (self.Tmax - self.Tmin)
         actionSamples = []
         lowerActionData = []
+        lowerTSample = None
 
         TLow = self.Tmin
         THigh = self.Tmax
@@ -1486,6 +1491,8 @@ class TransitionAnalyser:
         if self.properties.T_c and (
             self.Tmax < self.properties.T_c or self.properties.subcritical
         ):
+            if data.is_valid:
+                lowerTSample = data.copy()
             if self.Tmax < self.properties.T_c:
                 data.T = self.Tmax
             else:
@@ -1685,22 +1692,21 @@ class TransitionAnalyser:
         if self.action_sampler.SonT[-1] < maxAction:
             return True
 
-        # Check if the transition progress is speeding up (i.e. the rate of change of Pf is increasing).
-        if (
-            self.properties.Pf[-2] - self.properties.Pf[-1]
-            > self.properties.Pf[-3] - self.properties.Pf[-2]
-        ):
+        # Compute converted fractions without subtracting two probabilities rounded near one.
+        old, previous, current = (-math.expm1(-I) for I in self.properties.vol_ext[-3:])
+        increase = current - previous
+        if increase > previous - old:
             return True
 
         # If the transition has stagnated (or hasn't even begun).
-        if self.properties.Pf[-1] == self.properties.Pf[-2]:
+        if increase <= 0:
             return False
 
         # Assume the transition progress (i.e. change in Pf) is linear from here. Extrapolate to Tmin. Predict what
         # temperature would yield P(T) = 0.
         T0 = self.action_sampler.subT[-1] - self.properties.Pf[-1] * (
             self.action_sampler.subT[-2] - self.action_sampler.subT[-1]
-        ) / (self.properties.Pf[-2] - self.properties.Pf[-1])
+        ) / increase
 
         # If this temperature is above the minimum temperature for which this transition can still occur, then it's possible
         # that it could complete.
