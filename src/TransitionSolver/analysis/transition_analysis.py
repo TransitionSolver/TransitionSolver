@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from typing import Union
-
+import math
 import numpy as np
 from scipy.interpolate import BarycentricInterpolator
 
@@ -1692,22 +1692,21 @@ class TransitionAnalyser:
         if self.action_sampler.SonT[-1] < maxAction:
             return True
 
-        # Check if the transition progress is speeding up (i.e. the rate of change of Pf is increasing).
-        if (
-            self.properties.Pf[-2] - self.properties.Pf[-1]
-            > self.properties.Pf[-3] - self.properties.Pf[-2]
-        ):
+        # Compute converted fractions without subtracting two probabilities rounded near one.
+        old, previous, current = (-math.expm1(-I) for I in self.properties.vol_ext[-3:])
+        increase = current - previous
+        if increase > previous - old:
             return True
 
         # If the transition has stagnated (or hasn't even begun).
-        if self.properties.Pf[-1] == self.properties.Pf[-2]:
+        if increase <= 0:
             return False
 
         # Assume the transition progress (i.e. change in Pf) is linear from here. Extrapolate to Tmin. Predict what
         # temperature would yield P(T) = 0.
         T0 = self.action_sampler.subT[-1] - self.properties.Pf[-1] * (
             self.action_sampler.subT[-2] - self.action_sampler.subT[-1]
-        ) / (self.properties.Pf[-2] - self.properties.Pf[-1])
+        ) / increase
 
         # If this temperature is above the minimum temperature for which this transition can still occur, then it's possible
         # that it could complete.
